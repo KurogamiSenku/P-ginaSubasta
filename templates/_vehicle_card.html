@@ -10,7 +10,7 @@
     <span class="vehicle-status">Subasta activa</span>
   </div>
   {% endif %}
-  <div class="vehicle-card-body">
+  <a class="vehicle-card-body vehicle-card-link" href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">
     <p class="vehicle-year">{{ vehicle.year }} &middot; {{ vehicle.location }}</p>
     <h3>{{ vehicle.title }}</h3>
     <div class="vehicle-details">
@@ -25,5 +25,5 @@
       <span>Abierta para ofertas</span>
       {% endif %}
     </div>
-  </div>
+  </a>
 </article>

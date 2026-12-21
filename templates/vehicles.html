@@ -10,7 +10,7 @@
       <h1>Vehículos en subasta</h1>
       <p>Encuentra una oportunidad entre las subastas disponibles.</p>
     </div>
-    <form class="listing-search" action="{{ url_for('vehicles') }}" method="get" role="search">
+    <form class="listing-search" action="{{ url_for('auctions.vehicles') }}" method="get" role="search">
       <label class="sr-only" for="listing-search">Buscar vehículos</label>
       <span class="glyphicon glyphicon-search search-icon" aria-hidden="true"></span>
       <input id="listing-search" name="q" type="search" value="{{ search }}" placeholder="Marca, modelo o ubicación">
@@ -28,7 +28,7 @@
       <span class="glyphicon glyphicon-road" aria-hidden="true"></span>
       <h2>{% if search %}No encontramos resultados{% else %}Próximamente, nuevas subastas{% endif %}</h2>
       <p>{% if search %}Prueba con otra marca, modelo o ubicación.{% else %}Estamos preparando el inventario. Vuelve pronto para descubrir los vehículos disponibles.{% endif %}</p>
-      {% if search %}<a class="text-link" href="{{ url_for('vehicles') }}">Limpiar búsqueda <span aria-hidden="true">&rarr;</span></a>{% endif %}
+      {% if search %}<a class="text-link" href="{{ url_for('auctions.vehicles') }}">Limpiar búsqueda <span aria-hidden="true">&rarr;</span></a>{% endif %}
     </div>
     {% endif %}
   </div>

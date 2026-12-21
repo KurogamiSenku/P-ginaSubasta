@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Administración | A Better Bid{% endblock %}
+
+{% block content %}
+<section class="listing-page">
+  <div class="container">
+    <div class="listing-heading">
+      <span class="eyebrow eyebrow-dark">PANEL DE CONTROL</span>
+      <h1>Administración</h1>
+      <p>Revisa publicaciones pendientes y consulta las cuentas registradas.</p>
+    </div>
+    <section class="dashboard-section">
+      <h2>Subastas pendientes de revisión <span class="history-count">{{ vehicles|length }}</span></h2>
+      {% if vehicles %}
+      <div class="table-responsive"><table class="table dashboard-table">
+        <thead><tr><th>Vehículo</th><th>Vendedor</th><th>Oferta inicial</th><th>Revisar</th></tr></thead>
+        <tbody>
+          {% for vehicle in vehicles %}
+          <tr>
+            <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">{{ vehicle.title }}</a></td>
+            <td>{{ vehicle.seller.name if vehicle.seller else "Cuenta anterior" }}</td>
+            <td>${{ "{:,.2f}".format(vehicle.current_bid) }}</td>
+            <td class="review-actions">
+              <form action="{{ url_for('admin.review_vehicle', vehicle_id=vehicle.id, action='aprobar') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-success btn-xs" type="submit">Aprobar</button>
+              </form>
+              <form action="{{ url_for('admin.review_vehicle', vehicle_id=vehicle.id, action='rechazar') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-default btn-xs" type="submit">Rechazar</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="empty-state"><p>No hay subastas pendientes de revisión.</p></div>
+      {% endif %}
+    </section>
+    <section class="dashboard-section">
+      <h2>Cuentas registradas</h2>
+      <div class="table-responsive"><table class="table dashboard-table">
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Tipo</th><th>Registro</th></tr></thead>
+        <tbody>
+          {% for user in users %}
+          <tr>
+            <td>{{ user.name }}</td><td>{{ user.email }}</td>
+            <td>{{ "Administrador" if user.is_admin else "Comprador y vendedor" }}</td>
+            <td>{{ user.created_at.strftime("%Y-%m-%d") }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</section>
+{% endblock %}

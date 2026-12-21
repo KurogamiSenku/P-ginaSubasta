@@ -27,13 +27,30 @@ Plataforma web en español para explorar vehículos de subasta. La aplicación e
    ```powershell
    $env:DATABASE_URL = "postgresql+psycopg://postgres:TU_CONTRASENA_CODIFICADA@localhost:5432/a_better_bid?connect_timeout=10"
    ```
+$env:DATABASE_URL = "postgresql+psycopg://postgres:contra1234+@localhost:5432/a_better_bid?connect_timeout=10"
+
 
    Sustituye `TU_CONTRASENA_CODIFICADA` por la contraseña codificada para URL; por ejemplo, codifica `+` como `%2B`. No guardes contraseñas en el README ni en archivos versionados.
 
-4. Crea las tablas y ejecuta la aplicación:
+   Ejecuta los pasos siguientes en la misma ventana de PowerShell para conservar `DATABASE_URL`.
+
+4. Aplica la migración de la base de datos. Funciona tanto con una base nueva como con la tabla `vehicles` creada por la versión inicial:
 
    ```powershell
-   flask --app app init-db
+   flask --app app db upgrade
+   ```
+
+5. Crea el primer administrador desde la terminal; el comando solicita el correo, nombre y contraseña de forma interactiva:
+
+   ```powershell
+   flask --app app create-admin
+   ```
+
+   
+
+6. Inicia el sitio:
+
+   ```powershell
    python app.py
    ```
 
@@ -50,11 +67,22 @@ También puedes usar `.env.example` como referencia para las variables de entorn
 ## Estructura
 
 - `app.py`: aplicación Flask, rutas y comando de inicialización.
-- `models.py`: modelo de datos SQLAlchemy para vehículos.
+- `models.py`: usuarios, vehículos, subastas y ofertas.
+- `auth.py`, `auctions.py` y `admin.py`: autenticación, publicación/ofertas y moderación.
+- `migrations/`: migraciones de esquema con Flask-Migrate.
 - `templates/` y `static/`: interfaz y recursos web.
 - `crisp_ml/`: documentación inicial para las fases de CRISP-ML(Q).
 
-La portada solo muestra vehículos publicados en PostgreSQL. Al iniciar con una base vacía, el inventario presenta un mensaje de estado vacío; no se generan anuncios ficticios.
+## Funcionalidades
+
+- Registro, inicio y cierre de sesión; el registro público nunca puede crear administradores.
+- Cada cuenta puede comprar y vender; los vendedores envían vehículos para revisión antes de publicarlos.
+- El panel de administración permite aprobar o rechazar subastas y consultar las cuentas registradas.
+- Las subastas aceptan ofertas con incremento mínimo definido por el vendedor. No se puede ofertar en una subasta propia ni fuera del plazo.
+- El panel personal reúne subastas del vendedor e historial de ofertas del comprador.
+- Los formularios POST están protegidos con CSRF y las contraseñas se guardan mediante hashes.
+
+La plataforma no procesa pagos ni adjudica automáticamente un vehículo al cerrar la subasta. Al iniciar con una base vacía, el inventario presenta un mensaje de estado vacío; no se generan anuncios ficticios.
 
 ## Interfaz
 

@@ -1,10 +1,48 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Numeric, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    false,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
+
+
+class User(db.Model):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    is_admin: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(),
+    )
+    vehicles: Mapped[list["Vehicle"]] = relationship(back_populates="seller")
+    bids: Mapped[list["Bid"]] = relationship(back_populates="bidder")
+
+    def set_password(self, password: str) -> None:
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password: str) -> bool:
+        return check_password_hash(self.password_hash, password)
 
 
 class Vehicle(db.Model):
@@ -13,6 +51,7 @@ class Vehicle(db.Model):
         CheckConstraint("year >= 1886", name="ck_vehicle_year"),
         CheckConstraint("mileage >= 0", name="ck_vehicle_mileage"),
         CheckConstraint("current_bid >= 0", name="ck_vehicle_current_bid"),
+        CheckConstraint("minimum_increment > 0", name="ck_vehicle_minimum_increment"),
         CheckConstraint(
             "status IN ('active', 'sold', 'draft')",
             name="ck_vehicle_status",
@@ -21,12 +60,58 @@ class Vehicle(db.Model):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
     make: Mapped[str] = mapped_column(String(80), nullable=False)
     model: Mapped[str] = mapped_column(String(100), nullable=False)
     year: Mapped[int] = mapped_column(nullable=False)
-    mileage: Mapped[int] = mapped_column(nullable=False, default=0)
-    current_bid: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    mileage: Mapped[int] = mapped_column(
+        nullable=False, default=0, server_default=text("0")
+    )
+    current_bid: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=0, server_default=text("0")
+    )
+    minimum_increment: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=25, server_default=text("25")
+    )
     location: Mapped[str] = mapped_column(String(120), nullable=False)
     image_url: Mapped[str | None] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
-    auction_ends_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="draft", server_default="draft"
+    )
+    review_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending"
+    )
+    auction_ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    seller_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    seller: Mapped[User | None] = relationship(back_populates="vehicles")
+    bids: Mapped[list["Bid"]] = relationship(
+        back_populates="vehicle", order_by="Bid.created_at.desc()"
+    )
+
+
+class Bid(db.Model):
+    __tablename__ = "bids"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_bid_amount"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(),
+    )
+    vehicle_id: Mapped[int] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    bidder_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"), nullable=False, index=True
+    )
+    vehicle: Mapped[Vehicle] = relationship(back_populates="bids")
+    bidder: Mapped[User] = relationship(back_populates="bids")

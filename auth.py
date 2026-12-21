@@ -1,0 +1,83 @@
+import re
+from urllib.parse import urlsplit
+
+from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
+
+from extensions import db
+from models import User
+
+auth = Blueprint("auth", __name__)
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@auth.route("/registro", methods=["GET", "POST"])
+def register():
+    if g.user is not None:
+        return redirect(url_for("auctions.dashboard"))
+
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        errors = []
+
+        if not name or len(name) > 120:
+            errors.append("Escribe tu nombre (máximo 120 caracteres).")
+        if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+            errors.append("Escribe un correo electrónico válido.")
+        if User.query.filter_by(email=email).first():
+            errors.append("Ya existe una cuenta con ese correo.")
+        if len(password) < 12:
+            errors.append("La contraseña debe tener al menos 12 caracteres.")
+        if len(password) > 256:
+            errors.append("La contraseña es demasiado larga.")
+
+        if errors:
+            for error in errors:
+                flash(error, "error")
+        else:
+            user = User(name=name, email=email)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.commit()
+            session.clear()
+            session["user_id"] = user.id
+            flash("Tu cuenta está lista. Puedes comprar y publicar vehículos.", "success")
+            return redirect(url_for("auctions.dashboard"))
+
+    return render_template("auth/register.html")
+
+
+@auth.route("/iniciar-sesion", methods=["GET", "POST"])
+def login():
+    if g.user is not None:
+        return redirect(url_for("auctions.dashboard"))
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        user = User.query.filter_by(email=email).first()
+        if user is None or not user.check_password(password):
+            flash("Correo o contraseña incorrectos.", "error")
+        else:
+            session.clear()
+            session["user_id"] = user.id
+            destination = request.args.get("next", "")
+            parsed_destination = urlsplit(destination)
+            if (
+                destination.startswith("/")
+                and not destination.startswith("//")
+                and not parsed_destination.netloc
+            ):
+                return redirect(destination)
+            endpoint = "admin.dashboard" if user.is_admin else "auctions.dashboard"
+            return redirect(url_for(endpoint))
+
+    return render_template("auth/login.html")
+
+
+@auth.post("/cerrar-sesion")
+def logout():
+    session.clear()
+    flash("Has cerrado sesión.", "success")
+    return redirect(url_for("auctions.index"))

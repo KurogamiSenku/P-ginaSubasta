@@ -23,6 +23,12 @@ a:hover, a:focus { color: var(--green-light); text-decoration: none; }
 .navbar-default .navbar-nav > li > a { color: #435454; font-size: 13px; padding: 16px 18px; }
 .navbar-default .navbar-nav > li > a.nav-cta { color: var(--green); font-weight: 700; }
 .navbar-default .navbar-nav > li > a:hover { color: #0b765f; }
+.navbar-form { margin: 0; padding: 0; }
+.nav-account-link { color: #435454; font-size: 13px; padding: 16px 18px; }
+.nav-account-link:hover, .nav-account-link:focus { color: #0b765f; text-decoration: none; }
+.flash-container:empty { display: none; }
+.flash-container { padding-bottom: 12px; padding-top: 12px; }
+.flash-container .alert { margin-bottom: 0; }
 .hero { background: var(--green); color: #fff; min-height: 485px; overflow: hidden; position: relative; }
 .hero-content { align-items: center; display: flex; min-height: 485px; position: relative; z-index: 1; }
 .hero-copy { padding: 55px 0 62px; position: relative; width: 56%; z-index: 2; }
@@ -78,6 +84,9 @@ a:hover, a:focus { color: var(--green-light); text-decoration: none; }
 .vehicle-image-placeholder { align-items: center; background: radial-gradient(ellipse at 75% 30%, #d8e6d3, transparent 36%), linear-gradient(135deg, #eaf0e8, #dfe9df); color: #9bab9f; display: flex; font-size: 38px; justify-content: center; }
 .vehicle-status { background: #fff; border-radius: 4px; color: #39734b; font-size: 9px; font-weight: 700; left: 13px; padding: 7px 9px; position: absolute; top: 13px; z-index: 1; }
 .vehicle-card-body { padding: 17px 18px 16px; }
+.vehicle-card-link { color: inherit; display: block; }
+.vehicle-card-link:hover, .vehicle-card-link:focus { color: inherit; }
+.vehicle-card-link:hover h3, .vehicle-card-link:focus h3 { color: #256d54; }
 .vehicle-year { color: #71817a; font-size: 10px; margin: 0 0 6px; }
 .vehicle-card h3 { font-family: "Manrope", sans-serif; font-size: 16px; font-weight: 700; margin: 0 0 15px; }
 .vehicle-details, .vehicle-card-footer { align-items: center; display: flex; justify-content: space-between; }
@@ -115,6 +124,50 @@ a:hover, a:focus { color: var(--green-light); text-decoration: none; }
 .listing-search { border: 1px solid #e6ece6; box-shadow: 0 3px 12px rgba(22,51,39,.035); margin: 24px 0 22px; max-width: 580px; }
 .results-count { color: #74837b; font-size: 11px; margin: 0 0 14px; }
 .listing-empty { margin-top: 25px; }
+.account-page { background: var(--paper); min-height: 70vh; padding: 55px 0 75px; }
+.account-panel { background: #fff; border: 1px solid #e8eee8; border-radius: 12px; box-shadow: 0 8px 26px rgba(22,51,39,.045); margin: 0 auto; max-width: 470px; padding: 33px; }
+.account-panel-wide { max-width: 760px; }
+.account-panel h1, .account-heading h1 { color: var(--ink); font-family: "Manrope", sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -1px; margin: 10px 0 7px; }
+.account-panel > p { color: var(--muted); font-size: 12px; line-height: 1.7; margin-bottom: 22px; }
+.account-form label { color: #324840; font-size: 11px; font-weight: 700; }
+.account-form .form-group { margin-bottom: 17px; }
+.account-form .form-control { border-color: #dfe7df; border-radius: 5px; box-shadow: none; font-size: 13px; height: 42px; }
+.account-form textarea.form-control { height: auto; }
+.account-form .form-control:focus { border-color: #6a9c77; box-shadow: 0 0 0 2px rgba(106,156,119,.12); }
+.form-hint { color: #77877e; display: block; font-size: 10px; margin-top: 6px; }
+.account-form .btn { margin-top: 5px; }
+.account-switch { border-top: 1px solid #edf1ed; margin: 22px 0 0 !important; padding-top: 17px; text-align: center; }
+.account-switch a, .dashboard-table a { color: #256d54; font-weight: 700; }
+.form-cancel { margin-left: 14px; }
+.back-link { display: inline-block; margin-bottom: 18px; }
+.auction-detail { background: #fff; border: 1px solid #e8eee8; border-radius: 12px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr); overflow: hidden; }
+.auction-photo { align-items: center; background: linear-gradient(135deg, #eaf0e8, #dfe9df); color: #9bab9f; display: flex; font-size: 44px; justify-content: center; min-height: 390px; }
+.auction-photo img { height: 100%; max-height: 520px; object-fit: cover; width: 100%; }
+.auction-summary { padding: 30px; }
+.auction-summary h1 { color: var(--ink); font-family: "Manrope", sans-serif; font-size: 27px; font-weight: 700; line-height: 1.25; margin: 11px 0; }
+.auction-summary > p, .muted-copy { color: var(--muted); font-size: 12px; }
+.auction-description { border-top: 1px solid #edf1ed; color: #4b5c53; font-size: 13px; line-height: 1.8; margin-top: 17px; padding-top: 17px; white-space: pre-line; }
+.auction-price { border-top: 1px solid #edf1ed; display: flex; flex-direction: column; gap: 5px; margin-top: 20px; padding-top: 17px; }
+.auction-price > span { color: var(--muted); font-size: 11px; }
+.auction-price strong { color: var(--green); font-family: "Manrope", sans-serif; font-size: 27px; }
+.auction-price small { color: #74837b; font-size: 10px; }
+.bid-form { margin-top: 18px; }
+.bid-form label { color: #324840; display: block; font-size: 11px; margin-bottom: 7px; }
+.bid-form .form-control, .bid-form .input-group-addon { height: 44px; }
+.bid-form .btn { height: 44px; }
+.auction-closed { background: #f5f7f4; border-radius: 5px; color: #65756c; font-size: 12px; margin-top: 17px; padding: 12px; }
+.bid-history, .dashboard-section { background: #fff; border: 1px solid #e8eee8; border-radius: 10px; margin-top: 24px; padding: 22px; }
+.bid-history h2, .dashboard-section h2 { color: var(--ink); font-family: "Manrope", sans-serif; font-size: 18px; font-weight: 700; margin: 0 0 17px; }
+.history-count { background: #edf5e9; border-radius: 20px; color: #47764e; display: inline-block; font: 600 11px "DM Sans", sans-serif; margin-left: 5px; padding: 4px 8px; vertical-align: 2px; }
+.bid-history .table, .dashboard-table { margin-bottom: 0; }
+.bid-history th, .dashboard-table th { color: #73827a; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.bid-history td, .dashboard-table td { color: #405249; font-size: 12px; vertical-align: middle !important; }
+.account-heading { align-items: center; display: flex; justify-content: space-between; }
+.account-heading p { color: var(--muted); font-size: 12px; }
+.review-actions { display: flex; gap: 6px; }
+.review-actions form { display: inline; }
+.review-actions .btn { min-width: 58px; }
+.dashboard-section .empty-state { padding: 25px 20px; }
 @media (min-width: 992px) { .vehicle-column:nth-child(3n+1) { clear: left; } }
 @media (max-width: 991px) {
   .hero-visual { opacity: .6; right: -9%; width: 53%; }
@@ -151,6 +204,15 @@ a:hover, a:focus { color: var(--green-light); text-decoration: none; }
   .footer-inner { align-items: flex-start; flex-direction: column; gap: 12px; }
   .listing-page { padding: 44px 0 60px; }
   .listing-heading h1 { font-size: 32px; }
+  .account-panel { padding: 24px 19px; }
+  .account-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .auction-detail { display: block; }
+  .auction-photo { min-height: 230px; }
+  .auction-summary { padding: 22px 19px; }
+  .auction-summary h1 { font-size: 23px; }
+  .bid-history, .dashboard-section { padding: 16px 13px; }
+  .navbar-form { margin: 0; }
+  .navbar-form .nav-account-link { padding: 12px 20px; }
 }
 @media (max-width: 430px) {
   .hero h1 { font-size: 39px; }

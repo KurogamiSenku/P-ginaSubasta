@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}{{ vehicle.title }} | A Better Bid{% endblock %}
+
+{% block content %}
+<section class="listing-page">
+  <div class="container">
+    <a class="text-link back-link" href="{{ url_for('auctions.vehicles') }}">&larr; Volver a subastas</a>
+    <div class="auction-detail">
+      <div class="auction-photo">
+        {% if vehicle.image_url %}
+        <img src="{{ vehicle.image_url }}" alt="Fotografía de {{ vehicle.title }}">
+        {% else %}
+        <span class="glyphicon glyphicon-camera" aria-hidden="true"></span>
+        {% endif %}
+      </div>
+      <div class="auction-summary">
+        <span class="eyebrow eyebrow-dark">{{ vehicle.year }} &middot; {{ vehicle.location }}</span>
+        <h1>{{ vehicle.title }}</h1>
+        <p>{{ vehicle.make }} {{ vehicle.model }} &middot; {{ "{:,}".format(vehicle.mileage) }} mi</p>
+        {% if vehicle.description %}<div class="auction-description">{{ vehicle.description }}</div>{% endif %}
+        <div class="auction-price">
+          <span>Oferta actual</span>
+          <strong>${{ "{:,.2f}".format(vehicle.current_bid) }}</strong>
+          <small>Incremento mínimo: ${{ "{:,.2f}".format(vehicle.minimum_increment) }}</small>
+          {% if vehicle.auction_ends_at %}
+          <small>Cierre: {{ vehicle.auction_ends_at.strftime("%Y-%m-%d %H:%M") }} UTC</small>
+          {% endif %}
+        </div>
+        {% if auction_open and current_user and vehicle.seller_id != current_user.id %}
+        <form action="{{ url_for('auctions.place_bid', vehicle_id=vehicle.id) }}" method="post" class="bid-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="amount">Tu oferta mínima: ${{ "{:,.2f}".format(next_bid) }}</label>
+          <div class="input-group">
+            <span class="input-group-addon">$</span>
+            <input class="form-control" id="amount" name="amount" type="number" min="{{ next_bid }}" step="0.01" value="{{ next_bid }}" required>
+            <span class="input-group-btn"><button class="btn btn-search" type="submit">Ofertar</button></span>
+          </div>
+        </form>
+        {% elif auction_open and not current_user %}
+        <a class="btn btn-search" href="{{ url_for('auth.login', next=request.path) }}">Inicia sesión para ofertar</a>
+        {% elif not auction_open %}
+        <p class="auction-closed">Esta subasta no está abierta para recibir ofertas.</p>
+        {% endif %}
+      </div>
+    </div>
+    <section class="bid-history">
+      <h2>Historial de ofertas <span class="history-count">{{ vehicle.bids|length }}</span></h2>
+      {% if vehicle.bids %}
+      <div class="table-responsive">
+        <table class="table">
+          <thead><tr><th>Oferta</th><th>Fecha (UTC)</th></tr></thead>
+          <tbody>
+            {% for bid in vehicle.bids %}
+            <tr><td><strong>${{ "{:,.2f}".format(bid.amount) }}</strong></td><td>{{ bid.created_at.strftime("%Y-%m-%d %H:%M") }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted-copy">Todavía no hay ofertas. La oferta inicial es ${{ "{:,.2f}".format(vehicle.current_bid) }}.</p>
+      {% endif %}
+    </section>
+  </div>
+</section>
+{% endblock %}
