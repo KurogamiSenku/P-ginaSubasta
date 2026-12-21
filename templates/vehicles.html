@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Vehículos en subasta | A Better Bid{% endblock %}
+
+{% block content %}
+<section class="listing-page">
+  <div class="container">
+    <div class="listing-heading">
+      <span class="eyebrow eyebrow-dark">INVENTARIO DISPONIBLE</span>
+      <h1>Vehículos en subasta</h1>
+      <p>Encuentra una oportunidad entre las subastas disponibles.</p>
+    </div>
+    <form class="listing-search" action="{{ url_for('vehicles') }}" method="get" role="search">
+      <label class="sr-only" for="listing-search">Buscar vehículos</label>
+      <span class="glyphicon glyphicon-search search-icon" aria-hidden="true"></span>
+      <input id="listing-search" name="q" type="search" value="{{ search }}" placeholder="Marca, modelo o ubicación">
+      <button type="submit" class="btn btn-search">Buscar <span aria-hidden="true">&rarr;</span></button>
+    </form>
+    {% if vehicles %}
+    <p class="results-count">{{ vehicles|length }} vehículos disponibles</p>
+    <div class="row vehicle-grid">
+      {% for vehicle in vehicles %}
+      <div class="col-sm-6 col-lg-4 vehicle-column">{% include "_vehicle_card.html" %}</div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state listing-empty">
+      <span class="glyphicon glyphicon-road" aria-hidden="true"></span>
+      <h2>{% if search %}No encontramos resultados{% else %}Próximamente, nuevas subastas{% endif %}</h2>
+      <p>{% if search %}Prueba con otra marca, modelo o ubicación.{% else %}Estamos preparando el inventario. Vuelve pronto para descubrir los vehículos disponibles.{% endif %}</p>
+      {% if search %}<a class="text-link" href="{{ url_for('vehicles') }}">Limpiar búsqueda <span aria-hidden="true">&rarr;</span></a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+<article class="vehicle-card">
+  {% if vehicle.image_url %}
+  <div class="vehicle-image">
+    <img class="vehicle-photo" src="{{ vehicle.image_url }}" alt="Fotografía de {{ vehicle.title }}">
+    <span class="vehicle-status">Subasta activa</span>
+  </div>
+  {% else %}
+  <div class="vehicle-image vehicle-image-placeholder">
+    <span class="glyphicon glyphicon-camera" aria-hidden="true"></span>
+    <span class="vehicle-status">Subasta activa</span>
+  </div>
+  {% endif %}
+  <div class="vehicle-card-body">
+    <p class="vehicle-year">{{ vehicle.year }} &middot; {{ vehicle.location }}</p>
+    <h3>{{ vehicle.title }}</h3>
+    <div class="vehicle-details">
+      <span><span class="glyphicon glyphicon-dashboard" aria-hidden="true"></span> {{ "{:,}".format(vehicle.mileage) }} mi</span>
+      <span class="vehicle-bid-label">Oferta actual</span>
+    </div>
+    <div class="vehicle-card-footer">
+      <strong>${{ "{:,.0f}".format(vehicle.current_bid) }}</strong>
+      {% if vehicle.auction_ends_at %}
+      <span>Finaliza {{ vehicle.auction_ends_at.strftime("%d/%m, %H:%M") }}</span>
+      {% else %}
+      <span>Abierta para ofertas</span>
+      {% endif %}
+    </div>
+  </div>
+</article>
