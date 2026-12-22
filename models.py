@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     String,
     Text,
@@ -53,9 +54,17 @@ class Vehicle(db.Model):
         CheckConstraint("current_bid >= 0", name="ck_vehicle_current_bid"),
         CheckConstraint("minimum_increment > 0", name="ck_vehicle_minimum_increment"),
         CheckConstraint(
+            "auction_starts_at IS NULL OR auction_ends_at IS NULL "
+            "OR auction_starts_at < auction_ends_at",
+            name="ck_vehicle_auction_window",
+        ),
+        CheckConstraint(
             "status IN ('active', 'sold', 'draft')",
             name="ck_vehicle_status",
         ),
+        Index("ix_vehicles_vin", "vin", unique=True),
+        Index("ix_vehicles_lot_number", "lot_number"),
+        Index("ix_vehicles_created_at", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -65,6 +74,14 @@ class Vehicle(db.Model):
     )
     make: Mapped[str] = mapped_column(String(80), nullable=False)
     model: Mapped[str] = mapped_column(String(100), nullable=False)
+    vin: Mapped[str | None] = mapped_column(String(17), nullable=True)
+    lot_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    vehicle_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    body_style: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    primary_damage: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    damage_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    condition_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    title_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
     year: Mapped[int] = mapped_column(nullable=False)
     mileage: Mapped[int] = mapped_column(
         nullable=False, default=0, server_default=text("0")
@@ -75,6 +92,8 @@ class Vehicle(db.Model):
     minimum_increment: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=25, server_default=text("25")
     )
+    currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    mileage_unit: Mapped[str | None] = mapped_column(String(8), nullable=True)
     location: Mapped[str] = mapped_column(String(120), nullable=False)
     image_url: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(
@@ -85,6 +104,12 @@ class Vehicle(db.Model):
     )
     auction_ends_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    auction_starts_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     seller_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     seller: Mapped[User | None] = relationship(back_populates="vehicles")
