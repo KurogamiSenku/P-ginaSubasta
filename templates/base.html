@@ -13,38 +13,50 @@
 </head>
 <body>
   <header class="site-header">
-    <nav class="navbar navbar-default navbar-static-top">
-      <div class="container">
-        <div class="navbar-header">
-          <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#main-navigation" aria-expanded="false">
-            <span class="sr-only">Abrir navegación</span>
-            <span class="icon-bar"></span><span class="icon-bar"></span><span class="icon-bar"></span>
-          </button>
-          <a class="navbar-brand brand" href="{{ url_for('auctions.index') }}"><span class="brand-mark">B</span> A BETTER <strong>BID</strong></a>
-        </div>
-        <div class="collapse navbar-collapse" id="main-navigation">
-          <ul class="nav navbar-nav navbar-right">
-            <li><a href="{{ url_for('auctions.vehicles') }}">Explorar vehículos</a></li>
-            <li><a href="{{ url_for('auctions.index') }}#como-funciona">Cómo funciona</a></li>
-            {% if current_user %}
-              <li><a href="{{ url_for('auctions.dashboard') }}">Mi cuenta</a></li>
-              {% if current_user.is_admin %}
-              <li><a href="{{ url_for('admin.dashboard') }}">Administración</a></li>
-              {% endif %}
-              <li>
-                <form class="navbar-form" action="{{ url_for('auth.logout') }}" method="post">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="btn btn-link nav-account-link" type="submit">Cerrar sesión</button>
-                </form>
-              </li>
+    <div class="header-top">
+      <div class="header-inner">
+        <button type="button" class="mobile-menu" data-toggle="collapse" data-target="#main-navigation" aria-expanded="false" aria-label="Abrir navegación">
+          <span></span><span></span><span></span>
+        </button>
+        <a class="header-logo" href="{{ url_for('auctions.index') }}" aria-label="A Better Bid">
+          <span class="logo-word">A BETTER</span><strong>BID</strong>
+        </a>
+        <form class="header-search" action="{{ url_for('auctions.vehicles') }}" method="get" role="search">
+          <label class="sr-only" for="header-search-input">Buscar vehículos</label>
+          <input id="header-search-input" name="q" type="search" value="{{ search }}" placeholder="Buscar vehículos por marca, modelo, VIN, lote">
+          <button type="submit" aria-label="Buscar"><span class="glyphicon glyphicon-search"></span></button>
+        </form>
+        <div class="header-actions">
+          <span class="help-link">¿Necesita ayuda?</span>
+          {% if current_user %}
+            <a class="header-login" href="{{ url_for('auctions.dashboard') }}">Mi cuenta</a>
+            {% if current_user.is_admin %}
+              <a class="header-register" href="{{ url_for('admin.dashboard') }}">Administración</a>
             {% else %}
-              <li><a href="{{ url_for('auth.login') }}">Iniciar sesión</a></li>
-              <li><a class="nav-cta" href="{{ url_for('auth.register') }}">Crear cuenta <span aria-hidden="true">&rarr;</span></a></li>
+              <form class="header-logout" action="{{ url_for('auth.logout') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Cerrar sesión</button>
+              </form>
             {% endif %}
-          </ul>
+          {% else %}
+            <a class="header-login" href="{{ url_for('auth.login') }}">Iniciar sesión</a>
+            <a class="header-register" href="{{ url_for('auth.register') }}">Registrarse</a>
+          {% endif %}
         </div>
       </div>
-    </nav>
+    </div>
+    <div class="header-bottom">
+      <div class="header-inner">
+        <nav class="collapse main-navigation" id="main-navigation">
+          <a class="active" href="{{ url_for('auctions.index') }}">Página de inicio</a>
+          <a href="{{ url_for('auctions.vehicles') }}">Buscador de autos</a>
+          <a href="{{ url_for('auctions.vehicles') }}?q=camion">Camiones</a>
+          <a href="{{ url_for('auctions.vehicles') }}?q=moto">Motos</a>
+          <a href="{{ url_for('auctions.vehicles') }}?q=barco">Barcos</a>
+          <a href="{{ url_for('auctions.index') }}#como-funciona">Cómo funciona</a>
+        </nav>
+      </div>
+    </div>
   </header>
 
   <main>

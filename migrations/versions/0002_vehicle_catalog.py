@@ -15,6 +15,9 @@ depends_on = None
 
 
 def upgrade():
+    bind = op.get_bind()
+    is_sqlite = bind.dialect.name == "sqlite"
+
     op.add_column("vehicles", sa.Column("vin", sa.String(length=17), nullable=True))
     op.add_column(
         "vehicles", sa.Column("lot_number", sa.String(length=64), nullable=True)
@@ -47,31 +50,48 @@ def upgrade():
             "auction_starts_at", sa.DateTime(timezone=True), nullable=True
         ),
     )
-    op.add_column(
-        "vehicles",
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            nullable=False,
-            server_default=sa.func.now(),
-        ),
-    )
-    op.create_check_constraint(
-        "ck_vehicle_auction_window",
-        "vehicles",
-        "auction_starts_at IS NULL OR auction_ends_at IS NULL "
-        "OR auction_starts_at < auction_ends_at",
-    )
+    if is_sqlite:
+        op.add_column(
+            "vehicles",
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
+        )
+        op.execute(
+            sa.text(
+                "UPDATE vehicles SET created_at = CURRENT_TIMESTAMP "
+                "WHERE created_at IS NULL"
+            )
+        )
+    else:
+        op.add_column(
+            "vehicles",
+            sa.Column(
+                "created_at",
+                sa.DateTime(timezone=True),
+                nullable=False,
+                server_default=sa.func.now(),
+            ),
+        )
+    if not is_sqlite:
+        op.create_check_constraint(
+            "ck_vehicle_auction_window",
+            "vehicles",
+            "auction_starts_at IS NULL OR auction_ends_at IS NULL "
+            "OR auction_starts_at < auction_ends_at",
+        )
     op.create_index("ix_vehicles_vin", "vehicles", ["vin"], unique=True)
     op.create_index("ix_vehicles_lot_number", "vehicles", ["lot_number"])
     op.create_index("ix_vehicles_created_at", "vehicles", ["created_at"])
 
 
 def downgrade():
+    bind = op.get_bind()
+    is_sqlite = bind.dialect.name == "sqlite"
+
     op.drop_index("ix_vehicles_created_at", table_name="vehicles")
     op.drop_index("ix_vehicles_lot_number", table_name="vehicles")
     op.drop_index("ix_vehicles_vin", table_name="vehicles")
-    op.drop_constraint("ck_vehicle_auction_window", "vehicles", type_="check")
+    if not is_sqlite:
+        op.drop_constraint("ck_vehicle_auction_window", "vehicles", type_="check")
     op.drop_column("vehicles", "created_at")
     op.drop_column("vehicles", "auction_starts_at")
     op.drop_column("vehicles", "mileage_unit")

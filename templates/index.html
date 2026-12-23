@@ -2,38 +2,50 @@
 
 {% block content %}
 <section class="hero">
-  <div class="hero-shape hero-shape-one"></div>
-  <div class="hero-shape hero-shape-two"></div>
+  <div class="hero-overlay"></div>
   <div class="container hero-content">
     <div class="hero-copy">
-      <span class="eyebrow"><span class="eyebrow-dot"></span> SUBASTAS DE VEHÍCULOS EN LÍNEA</span>
-      <h1>Tu próximo carro<br>está <span>a una oferta.</span></h1>
-      <p>Explora miles de posibilidades, encuentra el vehículo indicado y participa en subastas desde donde estés.</p>
-      <form class="hero-search" action="{{ url_for('auctions.vehicles') }}" method="get" role="search">
-        <label class="sr-only" for="vehicle-search">Marca, modelo o ubicación</label>
-        <span class="glyphicon glyphicon-search search-icon" aria-hidden="true"></span>
-        <input id="vehicle-search" name="q" type="search" value="{{ search }}" placeholder="¿Qué vehículo estás buscando?">
-        <button type="submit" class="btn btn-search">Buscar vehículos <span aria-hidden="true">&rarr;</span></button>
-      </form>
-      <div class="hero-note"><span class="glyphicon glyphicon-ok-circle" aria-hidden="true"></span> Explora subastas de salvamento, usados y reparables</div>
-    </div>
-    <div class="hero-visual" aria-hidden="true">
-      <div class="visual-glow"></div>
-      <div class="visual-grid"></div>
-      <div class="visual-orbit orbit-one"></div>
-      <div class="visual-orbit orbit-two"></div>
-      <div class="visual-car">
-        <div class="car-window"></div>
-        <div class="car-body"></div>
-        <div class="car-wheel wheel-left"></div>
-        <div class="car-wheel wheel-right"></div>
-        <div class="car-light"></div>
+      <div class="hero-categories">
+        <a href="{{ url_for('auctions.vehicles') }}">Carros</a>
+        <a href="{{ url_for('auctions.vehicles') }}?q=camion">Camiones</a>
+        <a href="{{ url_for('auctions.vehicles') }}?q=moto">Motos</a>
+        <a href="{{ url_for('auctions.vehicles') }}?q=barco">Barcos</a>
       </div>
-      <div class="visual-label"><span class="label-pulse"></span> TU PRÓXIMA OPORTUNIDAD</div>
-      <div class="visual-price"><span>Ofertas empiezan desde</span><strong>Tu próximo gran hallazgo</strong></div>
+      <h1>Subastas de Carros en Línea</h1>
+      <p>Más de 300,000 autos reparables, destrozados y de salvamento a la venta. Subastas semanales en vivo abiertas al público.</p>
+      <div class="hero-actions">
+        <a class="hero-primary" href="{{ url_for('auctions.vehicles') }}">Subastas en vivo</a>
+        <a class="hero-secondary" href="#como-funciona">Cómo funciona</a>
+      </div>
+    </div>
+    <div class="hero-finder">
+      <div class="finder-heading">
+        <strong>Buscador de autos de subasta</strong>
+        <a href="{{ url_for('auctions.vehicles') }}">Búsqueda Avanzada</a>
+      </div>
+      <form class="finder-form" action="{{ url_for('auctions.vehicles') }}" method="get">
+        <select name="type" aria-label="Tipo de vehículo">
+          <option value="">Todos los tipos</option>
+          <option value="carros">Carros</option>
+          <option value="camion">Tracto camiones</option>
+          <option value="moto">Motos</option>
+          <option value="barco">Barcos</option>
+        </select>
+        <select name="make" aria-label="Marca">
+          <option value="">Todas las marcas</option>
+          <option>Ford</option><option>Toyota</option><option>Honda</option><option>BMW</option><option>Chevrolet</option>
+        </select>
+        <select name="model" aria-label="Modelo">
+          <option value="">Todos los modelos</option>
+        </select>
+        <div class="finder-years">
+          <select name="year_from" aria-label="Año desde"><option>Desde 1900</option></select>
+          <select name="year_to" aria-label="Año hasta"><option>Hasta 2026</option></select>
+        </div>
+        <button type="submit">Buscar</button>
+      </form>
     </div>
   </div>
-  <div class="hero-bottom-line"></div>
 </section>
 
 <section class="benefits-strip" aria-label="Ventajas">
