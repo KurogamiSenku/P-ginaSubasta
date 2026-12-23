@@ -20,6 +20,7 @@ def create_app(test_config=None):
             "postgresql+psycopg://postgres:postgres@localhost:5433/a_better_bid",
         ),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        MAX_CONTENT_LENGTH=5 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
     )

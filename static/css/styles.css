@@ -132,6 +132,12 @@ a:hover, a:focus { color: var(--green-light); text-decoration: none; }
 .account-form label { color: #324840; font-size: 11px; font-weight: 700; }
 .account-form .form-group { margin-bottom: 17px; }
 .account-form .form-control { border-color: #dfe7df; border-radius: 5px; box-shadow: none; font-size: 13px; height: 42px; }
+.password-control { position: relative; }
+.password-control .form-control { padding-right: 48px; }
+.password-toggle { align-items: center; background: transparent; border: 0; border-radius: 4px; color: #65766c; display: inline-flex; height: 40px; justify-content: center; position: absolute; right: 1px; top: 1px; width: 42px; }
+.password-toggle:hover { background: #f3f7f2; color: var(--green); }
+.password-toggle:focus-visible { box-shadow: 0 0 0 2px rgba(66, 128, 81, .28); outline: 2px solid var(--green); outline-offset: 1px; }
+.password-control:focus-within .form-control { border-color: #6a9c77; box-shadow: 0 0 0 2px rgba(106,156,119,.12); }
 .account-form textarea.form-control { height: auto; }
 .account-form .form-control:focus { border-color: #6a9c77; box-shadow: 0 0 0 2px rgba(106,156,119,.12); }
 .form-hint { color: #77877e; display: block; font-size: 10px; margin-top: 6px; }
@@ -164,7 +170,7 @@ a:hover, a:focus { color: var(--green-light); text-decoration: none; }
 .bid-history td, .dashboard-table td { color: #405249; font-size: 12px; vertical-align: middle !important; }
 .account-heading { align-items: center; display: flex; justify-content: space-between; }
 .account-heading p { color: var(--muted); font-size: 12px; }
-.review-actions { display: flex; gap: 6px; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .review-actions form { display: inline; }
 .review-actions .btn { min-width: 58px; }
 .dashboard-section .empty-state { padding: 25px 20px; }

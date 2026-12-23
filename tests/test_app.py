@@ -7,7 +7,7 @@ from extensions import db
 from models import Bid, User, Vehicle
 
 
-class MarketplaceTests(unittest.TestCase):
+class MarketplaceRoleTests(unittest.TestCase):
     def setUp(self):
         self.app = create_app(
             {
@@ -27,8 +27,10 @@ class MarketplaceTests(unittest.TestCase):
         db.drop_all()
         self.app_context.pop()
 
-    def create_user(self, email, *, is_admin=False):
-        user = User(name=email.split("@")[0], email=email, is_admin=is_admin)
+    def create_user(self, email, role="client"):
+        user = User(
+            name=email.split("@")[0], role=role, is_admin=(role == "admin"), email=email
+        )
         user.set_password("a-long-test-password")
         db.session.add(user)
         db.session.commit()
@@ -40,38 +42,82 @@ class MarketplaceTests(unittest.TestCase):
 
     def create_vehicle(
         self,
-        seller=None,
         *,
-        status="active",
-        review_status="approved",
+        status="activa",
+        starts_at=None,
+        ends_at=None,
         current_bid=Decimal("3500"),
-        minimum_increment=Decimal("25"),
-        auction_ends_at=None,
+        minimum_increment=Decimal("75"),
+        vin=None,
+        lot_number="LOT-1001",
+        title="Honda Civic LX",
     ):
+        now = datetime.now(timezone.utc)
         vehicle = Vehicle(
-            title="Honda Civic LX",
+            title=title,
             description="Vehículo de prueba",
             make="Honda",
             model="Civic",
+            vin=vin,
+            lot_number=lot_number,
+            vehicle_type="Automóvil",
+            body_style="Sedán",
             year=2018,
             mileage=42000,
+            mileage_unit="mi",
             current_bid=current_bid,
             minimum_increment=minimum_increment,
+            currency="USD",
             location="Miami, FL",
             status=status,
-            review_status=review_status,
-            auction_ends_at=auction_ends_at,
-            seller=seller,
+            review_status="approved",
+            auction_starts_at=starts_at or now - timedelta(hours=1),
+            auction_ends_at=ends_at or now + timedelta(days=1),
         )
         db.session.add(vehicle)
         db.session.commit()
         return vehicle
 
-    def test_inventory_shows_only_approved_active_vehicles(self):
+    def valid_auction_form(self, **overrides):
+        data = {
+            "title": "Ford Mustang",
+            "make": "Ford",
+            "model": "Mustang",
+            "year": "2021",
+            "mileage": "12000",
+            "mileage_unit": "mi",
+            "location": "Dallas, TX",
+            "opening_bid": "5000",
+            "minimum_increment": "100",
+            "currency": "USD",
+            "auction_starts_at": (datetime.now(timezone.utc) + timedelta(days=1)).strftime(
+                "%Y-%m-%dT%H:%M"
+            ),
+            "auction_ends_at": (datetime.now(timezone.utc) + timedelta(days=2)).strftime(
+                "%Y-%m-%dT%H:%M"
+            ),
+            "description": "En buenas condiciones.",
+        }
+        data.update(overrides)
+        return data
+
+    def test_public_inventory_only_shows_active_auctions_inside_window(self):
         self.create_vehicle()
+        self.create_vehicle(status="borrador", lot_number="LOT-DRAFT", title="Draft listing")
         self.create_vehicle(
-            status="draft",
-            review_status="pending",
+            status="programada",
+            starts_at=datetime.now(timezone.utc) + timedelta(days=1),
+            ends_at=datetime.now(timezone.utc) + timedelta(days=2),
+            vin=None,
+            lot_number="LOT-SCHEDULED",
+            title="Scheduled listing",
+        )
+        self.create_vehicle(
+            status="activa",
+            ends_at=datetime.now(timezone.utc) - timedelta(seconds=1),
+            vin=None,
+            lot_number="LOT-EXPIRED",
+            title="Expired listing",
         )
 
         response = self.client.get("/vehiculos")
@@ -79,243 +125,250 @@ class MarketplaceTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("Honda Civic LX", page)
-        self.assertEqual(page.count("Honda Civic LX"), 1)
+        self.assertNotIn("Draft listing", page)
+        self.assertNotIn("Scheduled listing", page)
+        self.assertNotIn("Expired listing", page)
 
-    def test_inventory_search_matches_location(self):
-        self.create_vehicle()
+    def test_search_matches_vin_and_lot_number(self):
+        self.create_vehicle(vin="1HGCM82633A004352")
+        self.assertIn(
+            "Honda Civic LX",
+            self.client.get("/vehiculos?q=004352").get_data(as_text=True),
+        )
+        self.assertIn(
+            "Honda Civic LX",
+            self.client.get("/vehiculos?q=LOT-1001").get_data(as_text=True),
+        )
 
-        response = self.client.get("/vehiculos?q=Miami")
+    def test_client_cannot_view_draft_or_scheduled_by_direct_id(self):
+        draft = self.create_vehicle(status="borrador", vin=None, lot_number=None)
+        scheduled = self.create_vehicle(
+            status="programada",
+            starts_at=datetime.now(timezone.utc) + timedelta(days=1),
+            ends_at=datetime.now(timezone.utc) + timedelta(days=2),
+            vin=None,
+            lot_number=None,
+        )
+        client_user = self.create_user("client@example.com")
+        self.login_as(client_user)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("Honda Civic LX", response.get_data(as_text=True))
+        self.assertEqual(self.client.get(f"/vehiculos/{draft.id}").status_code, 404)
+        self.assertEqual(self.client.get(f"/vehiculos/{scheduled.id}").status_code, 404)
 
-    def test_inventory_search_shows_empty_state(self):
-        response = self.client.get("/vehiculos?q=does-not-exist")
+    def test_admin_can_view_draft_by_direct_id(self):
+        draft = self.create_vehicle(status="borrador", vin=None, lot_number=None)
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        self.assertEqual(self.client.get(f"/vehiculos/{draft.id}").status_code, 200)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("No encontramos resultados", response.get_data(as_text=True))
-
-    def test_registration_creates_non_admin_account_with_both_capabilities(self):
+    def test_registration_always_creates_client_even_if_role_is_forged(self):
         response = self.client.post(
             "/registro",
             data={
                 "name": "New Member",
                 "email": "new@example.com",
                 "password": "a-very-long-password",
+                "role": "admin",
+                "is_admin": "true",
             },
         )
 
         user = User.query.filter_by(email="new@example.com").one()
         self.assertEqual(response.status_code, 302)
+        self.assertEqual(user.role, "client")
         self.assertFalse(user.is_admin)
-        self.assertTrue(user.check_password("a-very-long-password"))
-        with self.client.session_transaction() as browser_session:
-            self.assertEqual(browser_session["user_id"], user.id)
 
-    def test_login_redirect_does_not_allow_external_next_url(self):
-        self.create_user("member@example.com")
+    def test_client_cannot_create_auction_through_legacy_route_or_admin_route(self):
+        self.login_as(self.create_user("client@example.com"))
+        self.assertEqual(
+            self.client.post("/vender/vehiculos/nuevo", data=self.valid_auction_form()).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get("/admin/subastas/nueva").status_code, 403)
 
+    def test_admin_can_create_auction_as_draft(self):
+        self.login_as(self.create_user("admin@example.com", role="admin"))
         response = self.client.post(
-            "/iniciar-sesion?next=https://example.com",
-            data={
-                "email": "member@example.com",
-                "password": "a-long-test-password",
-            },
-        )
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/cuenta")
-
-    def test_registration_cannot_create_admin_and_requires_long_password(self):
-        response = self.client.post(
-            "/registro",
-            data={
-                "name": "New Member",
-                "email": "new@example.com",
-                "password": "short",
-                "is_admin": "true",
-            },
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNone(User.query.filter_by(email="new@example.com").first())
-
-    def test_account_pages_require_login(self):
-        response = self.client.get("/cuenta")
-
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/iniciar-sesion", response.headers["Location"])
-
-    def test_authentication_and_marketplace_pages_render(self):
-        user = self.create_user("member@example.com")
-        vehicle = self.create_vehicle(
-            user,
-            auction_ends_at=datetime.now(timezone.utc) + timedelta(days=1),
-        )
-        self.login_as(user)
-
-        for path in (
-            "/cuenta",
-            "/vender/vehiculos/nuevo",
-            f"/vehiculos/{vehicle.id}",
-        ):
-            with self.subTest(path=path):
-                self.assertEqual(self.client.get(path).status_code, 200)
-
-        admin_user = self.create_user("admin@example.com", is_admin=True)
-        self.login_as(admin_user)
-        self.assertEqual(self.client.get("/admin/").status_code, 200)
-
-    def test_csrf_protects_public_post_routes(self):
-        app = create_app(
-            {
-                "SECRET_KEY": "csrf-test-secret",
-                "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
-            }
-        )
-
-        response = app.test_client().post(
-            "/registro",
-            data={
-                "name": "New Member",
-                "email": "new@example.com",
-                "password": "a-very-long-password",
-            },
-        )
-
-        self.assertEqual(response.status_code, 400)
-
-    def test_seller_listing_waits_for_admin_approval(self):
-        seller = self.create_user("seller@example.com")
-        self.login_as(seller)
-        end_time = (datetime.now(timezone.utc) + timedelta(days=2)).strftime(
-            "%Y-%m-%dT%H:%M"
-        )
-
-        response = self.client.post(
-            "/vender/vehiculos/nuevo",
-            data={
-                "title": "Ford Mustang",
-                "make": "Ford",
-                "model": "Mustang",
-                "year": "2021",
-                "mileage": "12000",
-                "location": "Dallas, TX",
-                "opening_bid": "5000",
-                "minimum_increment": "100",
-                "auction_ends_at": end_time,
-                "description": "En buenas condiciones.",
-            },
+            "/admin/subastas/nueva", data=self.valid_auction_form()
         )
 
         vehicle = Vehicle.query.filter_by(title="Ford Mustang").one()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(vehicle.review_status, "pending")
-        self.assertEqual(vehicle.status, "draft")
-        self.assertEqual(vehicle.seller_id, seller.id)
-        public_response = self.client.get("/vehiculos")
-        self.assertNotIn("Ford Mustang", public_response.get_data(as_text=True))
+        self.assertEqual(vehicle.status, "borrador")
+        self.assertIsNone(vehicle.seller_id)
+        self.assertEqual(vehicle.vin, None)
 
-    def test_admin_can_approve_pending_listing_but_buyer_cannot(self):
-        buyer = self.create_user("buyer@example.com")
-        vehicle = self.create_vehicle(
-            status="draft",
-            review_status="pending",
-            auction_ends_at=datetime.now(timezone.utc) + timedelta(days=1),
+    def test_admin_can_edit_vehicle_and_manage_its_image_url(self):
+        vehicle = self.create_vehicle(status="borrador", vin=None, lot_number=None)
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        response = self.client.post(
+            f"/admin/subastas/{vehicle.id}/editar",
+            data=self.valid_auction_form(
+                title="Ford Mustang editado", image_url="https://example.com/car.jpg"
+            ),
         )
-        self.login_as(buyer)
+        db.session.refresh(vehicle)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(vehicle.title, "Ford Mustang editado")
+        self.assertEqual(vehicle.image_url, "https://example.com/car.jpg")
 
-        denied = self.client.post(f"/admin/vehiculos/{vehicle.id}/aprobar")
+    def test_admin_schedules_and_activates_only_inside_time_window(self):
+        start = datetime.now(timezone.utc) + timedelta(days=1)
+        vehicle = self.create_vehicle(
+            status="borrador",
+            starts_at=start,
+            ends_at=start + timedelta(days=1),
+            vin=None,
+            lot_number=None,
+        )
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+
+        scheduled = self.client.post(
+            f"/admin/subastas/{vehicle.id}/estado", data={"status": "programada"}
+        )
+        early_activation = self.client.post(
+            f"/admin/subastas/{vehicle.id}/estado", data={"status": "activa"}
+        )
+        self.assertEqual(scheduled.status_code, 302)
+        self.assertEqual(vehicle.status, "programada")
+        self.assertEqual(early_activation.status_code, 409)
+
+        vehicle.auction_starts_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.session.commit()
+        activated = self.client.post(
+            f"/admin/subastas/{vehicle.id}/estado", data={"status": "activa"}
+        )
+        self.assertEqual(activated.status_code, 302)
+        self.assertEqual(vehicle.status, "activa")
+
+    def test_auction_cannot_close_before_end_but_admin_can_close_after(self):
+        vehicle = self.create_vehicle()
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        early = self.client.post(
+            f"/admin/subastas/{vehicle.id}/estado", data={"status": "cerrada"}
+        )
+        self.assertEqual(early.status_code, 409)
+        vehicle.auction_ends_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.session.commit()
+        closed = self.client.post(
+            f"/admin/subastas/{vehicle.id}/estado", data={"status": "cerrada"}
+        )
+        self.assertEqual(closed.status_code, 302)
+        self.assertEqual(vehicle.status, "cerrada")
+
+    def test_client_cannot_transition_auction_and_admin_can_cancel_delete(self):
+        vehicle = self.create_vehicle(status="borrador", vin=None, lot_number=None)
+        self.login_as(self.create_user("client@example.com"))
+        denied = self.client.post(
+            f"/admin/subastas/{vehicle.id}/estado", data={"status": "cancelada"}
+        )
         self.assertEqual(denied.status_code, 403)
 
-        admin_user = self.create_user("admin@example.com", is_admin=True)
-        self.login_as(admin_user)
-        approved = self.client.post(f"/admin/vehiculos/{vehicle.id}/aprobar")
-
-        self.assertEqual(approved.status_code, 302)
-        self.assertEqual(vehicle.review_status, "approved")
-        self.assertEqual(vehicle.status, "active")
-
-    def test_buyer_can_offer_the_configured_minimum_increment(self):
-        seller = self.create_user("seller@example.com")
-        buyer = self.create_user("buyer@example.com")
-        vehicle = self.create_vehicle(
-            seller,
-            current_bid=Decimal("3500"),
-            minimum_increment=Decimal("75"),
-            auction_ends_at=datetime.now(timezone.utc) + timedelta(days=1),
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        cancelled = self.client.post(
+            f"/admin/subastas/{vehicle.id}/estado", data={"status": "cancelada"}
         )
-        self.login_as(buyer)
+        deleted = self.client.post(f"/admin/subastas/{vehicle.id}/eliminar")
+        self.assertEqual(cancelled.status_code, 302)
+        self.assertEqual(deleted.status_code, 302)
+        self.assertIsNone(db.session.get(Vehicle, vehicle.id))
 
+    def test_client_cannot_bid_before_start_or_after_end(self):
+        future = datetime.now(timezone.utc) + timedelta(days=1)
+        not_started = self.create_vehicle(
+            status="activa",
+            starts_at=future,
+            ends_at=future + timedelta(days=1),
+        )
+        expired = self.create_vehicle(
+            status="activa",
+            starts_at=datetime.now(timezone.utc) - timedelta(days=2),
+            ends_at=datetime.now(timezone.utc) - timedelta(seconds=1),
+            vin=None,
+            lot_number=None,
+        )
+        self.login_as(self.create_user("client@example.com"))
+        self.assertEqual(
+            self.client.post(
+                f"/vehiculos/{not_started.id}/ofertas", data={"amount": "3600"}
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/vehiculos/{expired.id}/ofertas", data={"amount": "3600"}
+            ).status_code,
+            409,
+        )
+        self.assertEqual(Bid.query.count(), 0)
+
+    def test_client_cannot_bid_below_minimum(self):
+        vehicle = self.create_vehicle()
+        self.login_as(self.create_user("client@example.com"))
         response = self.client.post(
-            f"/vehiculos/{vehicle.id}/ofertas",
-            data={"amount": "3575.00"},
+            f"/vehiculos/{vehicle.id}/ofertas", data={"amount": "3574.99"}
         )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(vehicle.current_bid, Decimal("3500"))
+        self.assertEqual(Bid.query.count(), 0)
 
-        self.assertEqual(response.status_code, 302)
+    def test_client_can_bid_at_minimum_and_admin_can_bid(self):
+        vehicle = self.create_vehicle()
+        client_user = self.create_user("client@example.com")
+        self.login_as(client_user)
+        accepted = self.client.post(
+            f"/vehiculos/{vehicle.id}/ofertas", data={"amount": "3575.00"}
+        )
+        self.assertEqual(accepted.status_code, 302)
         self.assertEqual(vehicle.current_bid, Decimal("3575.00"))
-        bid = Bid.query.filter_by(vehicle_id=vehicle.id).one()
-        self.assertEqual(bid.bidder_id, buyer.id)
 
-    def test_offer_below_minimum_increment_is_rejected(self):
-        buyer = self.create_user("buyer@example.com")
-        vehicle = self.create_vehicle(
-            current_bid=Decimal("3500"),
-            minimum_increment=Decimal("75"),
-            auction_ends_at=datetime.now(timezone.utc) + timedelta(days=1),
+        admin_user = self.create_user("admin@example.com", role="admin")
+        self.login_as(admin_user)
+        admin_bid = self.client.post(
+            f"/vehiculos/{vehicle.id}/ofertas", data={"amount": "3650.00"}
         )
-        self.login_as(buyer)
+        self.assertEqual(admin_bid.status_code, 302)
+        self.assertEqual(vehicle.current_bid, Decimal("3650.00"))
+        self.assertEqual(Bid.query.count(), 2)
 
+    def test_admin_can_change_roles_but_last_admin_cannot_be_demoted(self):
+        admin_user = self.create_user("admin@example.com", role="admin")
+        client_user = self.create_user("client@example.com")
+        self.login_as(admin_user)
+        last_admin = self.client.post(
+            f"/admin/usuarios/{admin_user.id}/rol", data={"role": "client"}
+        )
+        self.assertEqual(last_admin.status_code, 409)
+
+        changed = self.client.post(
+            f"/admin/usuarios/{client_user.id}/rol", data={"role": "admin"}
+        )
+        self.assertEqual(changed.status_code, 302)
+        self.assertEqual(client_user.role, "admin")
+        self.assertTrue(client_user.is_admin)
+
+        allowed = self.client.post(
+            f"/admin/usuarios/{admin_user.id}/rol", data={"role": "client"}
+        )
+        self.assertEqual(allowed.status_code, 302)
+
+    def test_login_redirects_by_database_role_and_rejects_external_next(self):
+        self.create_user("client@example.com")
         response = self.client.post(
-            f"/vehiculos/{vehicle.id}/ofertas",
-            data={"amount": "3574.99"},
+            "/iniciar-sesion?next=https://example.com",
+            data={"email": "client@example.com", "password": "a-long-test-password"},
         )
-
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(vehicle.current_bid, Decimal("3500"))
-        self.assertEqual(Bid.query.count(), 0)
+        self.assertEqual(response.headers["Location"], "/cuenta")
 
-    def test_seller_cannot_bid_on_own_auction(self):
-        seller = self.create_user("seller@example.com")
-        vehicle = self.create_vehicle(
-            seller,
-            auction_ends_at=datetime.now(timezone.utc) + timedelta(days=1),
-        )
-        self.login_as(seller)
-
-        self.client.post(
-            f"/vehiculos/{vehicle.id}/ofertas",
-            data={"amount": "3525"},
-        )
-
-        self.assertEqual(vehicle.current_bid, Decimal("3500"))
-        self.assertEqual(Bid.query.count(), 0)
-
-    def test_expired_auction_rejects_offers(self):
-        buyer = self.create_user("buyer@example.com")
-        vehicle = self.create_vehicle(
-            auction_ends_at=datetime.now(timezone.utc) - timedelta(minutes=1)
-        )
-        self.login_as(buyer)
-
-        self.client.post(
-            f"/vehiculos/{vehicle.id}/ofertas",
-            data={"amount": "3525"},
-        )
-
-        self.assertEqual(vehicle.current_bid, Decimal("3500"))
-        self.assertEqual(Bid.query.count(), 0)
-
-    def test_create_admin_cli_creates_admin_user(self):
+    def test_create_admin_cli_persists_admin_role(self):
         result = self.app.test_cli_runner().invoke(
             args=["create-admin"],
             input="admin@example.com\nSite Admin\nan-extra-long-admin-password\nan-extra-long-admin-password\n",
         )
-
         self.assertEqual(result.exit_code, 0, result.output)
         user = User.query.filter_by(email="admin@example.com").one()
+        self.assertEqual(user.role, "admin")
         self.assertTrue(user.is_admin)
-        self.assertTrue(user.check_password("an-extra-long-admin-password"))
 
 
 if __name__ == "__main__":

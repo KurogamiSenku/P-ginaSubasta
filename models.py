@@ -27,6 +27,9 @@ class User(db.Model):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    role: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="client", server_default="client"
+    )
     is_admin: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
@@ -38,6 +41,10 @@ class User(db.Model):
     )
     vehicles: Mapped[list["Vehicle"]] = relationship(back_populates="seller")
     bids: Mapped[list["Bid"]] = relationship(back_populates="bidder")
+
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'client')", name="ck_user_role"),
+    )
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
@@ -59,7 +66,7 @@ class Vehicle(db.Model):
             name="ck_vehicle_auction_window",
         ),
         CheckConstraint(
-            "status IN ('active', 'sold', 'draft')",
+            "status IN ('borrador', 'programada', 'activa', 'cerrada', 'cancelada')",
             name="ck_vehicle_status",
         ),
         Index("ix_vehicles_vin", "vin", unique=True),
@@ -114,7 +121,10 @@ class Vehicle(db.Model):
     seller_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     seller: Mapped[User | None] = relationship(back_populates="vehicles")
     bids: Mapped[list["Bid"]] = relationship(
-        back_populates="vehicle", order_by="Bid.created_at.desc()"
+        back_populates="vehicle",
+        order_by="Bid.created_at.desc()",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 

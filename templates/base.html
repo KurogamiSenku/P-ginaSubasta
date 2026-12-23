@@ -28,7 +28,7 @@
             <li><a href="{{ url_for('auctions.index') }}#como-funciona">Cómo funciona</a></li>
             {% if current_user %}
               <li><a href="{{ url_for('auctions.dashboard') }}">Mi cuenta</a></li>
-              {% if current_user.is_admin %}
+              {% if current_user.role == "admin" %}
               <li><a href="{{ url_for('admin.dashboard') }}">Administración</a></li>
               {% endif %}
               <li>

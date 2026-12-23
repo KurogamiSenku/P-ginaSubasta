@@ -1,11 +1,10 @@
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from urllib.parse import urlsplit
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 from sqlalchemy import or_, select
 
-from auth_utils import login_required
+from auth_utils import login_required, role_required
 from extensions import db
 from models import Bid, Vehicle
 
@@ -22,8 +21,24 @@ def as_utc(value):
     return value.astimezone(timezone.utc)
 
 
+def is_publicly_available(vehicle, now=None):
+    now = now or utc_now()
+    return (
+        vehicle.status == "activa"
+        and vehicle.auction_starts_at is not None
+        and vehicle.auction_ends_at is not None
+        and as_utc(vehicle.auction_starts_at) <= now
+        and as_utc(vehicle.auction_ends_at) > now
+    )
+
+
 def find_vehicles(search, limit=None):
-    query = Vehicle.query.filter_by(status="active", review_status="approved")
+    now = utc_now()
+    query = Vehicle.query.filter(
+        Vehicle.status == "activa",
+        Vehicle.auction_starts_at <= now,
+        Vehicle.auction_ends_at > now,
+    )
     if search:
         pattern = f"%{search}%"
         query = query.filter(
@@ -32,9 +47,11 @@ def find_vehicles(search, limit=None):
                 Vehicle.model.ilike(pattern),
                 Vehicle.title.ilike(pattern),
                 Vehicle.location.ilike(pattern),
+                Vehicle.vin.ilike(pattern),
+                Vehicle.lot_number.ilike(pattern),
             )
         )
-    query = query.order_by(Vehicle.auction_ends_at.asc().nullslast())
+    query = query.order_by(Vehicle.auction_ends_at.asc())
     if limit is not None:
         query = query.limit(limit)
     return query.all()
@@ -59,18 +76,11 @@ def vehicles():
 @auctions.get("/vehiculos/<int:vehicle_id>")
 def vehicle_detail(vehicle_id):
     vehicle = db.get_or_404(Vehicle, vehicle_id)
-    if vehicle.review_status != "approved" or vehicle.status not in {"active", "sold"}:
-        if g.user is None or (
-            not g.user.is_admin and vehicle.seller_id != g.user.id
-        ):
-            abort(404)
+    is_admin = g.user is not None and g.user.role == "admin"
+    auction_open = is_publicly_available(vehicle)
+    if not is_admin and not auction_open:
+        abort(404)
     next_bid = vehicle.current_bid + vehicle.minimum_increment
-    auction_open = (
-        vehicle.status == "active"
-        and vehicle.review_status == "approved"
-        and vehicle.auction_ends_at is not None
-        and as_utc(vehicle.auction_ends_at) > utc_now()
-    )
     return render_template(
         "auctions/detail.html",
         vehicle=vehicle,
@@ -81,106 +91,27 @@ def vehicle_detail(vehicle_id):
 
 @auctions.route("/vender/vehiculos/nuevo", methods=["GET", "POST"])
 @login_required
-def create_vehicle():
-    if request.method == "POST":
-        try:
-            year = int(request.form.get("year", ""))
-            mileage = int(request.form.get("mileage", ""))
-            opening_bid = Decimal(request.form.get("opening_bid", ""))
-            minimum_increment = Decimal(request.form.get("minimum_increment", ""))
-            auction_ends_at = datetime.strptime(
-                request.form.get("auction_ends_at", ""),
-                "%Y-%m-%dT%H:%M",
-            ).replace(tzinfo=timezone.utc)
-        except (ValueError, InvalidOperation):
-            flash("Revisa el año, kilometraje, precios y fecha de cierre.", "error")
-            return render_template("auctions/create.html")
-
-        title = request.form.get("title", "").strip()
-        make = request.form.get("make", "").strip()
-        model = request.form.get("model", "").strip()
-        location = request.form.get("location", "").strip()
-        description = request.form.get("description", "").strip()
-        image_url = request.form.get("image_url", "").strip() or None
-        parsed_image_url = urlsplit(image_url or "")
-
-        if not title or len(title) > 160 or not make or len(make) > 80:
-            flash("Completa un título y una marca válidos.", "error")
-        elif not model or len(model) > 100 or not location or len(location) > 120:
-            flash("Completa el modelo y la ubicación.", "error")
-        elif year < 1886 or year > utc_now().year + 1 or mileage < 0:
-            flash("El año o el kilometraje no son válidos.", "error")
-        elif (
-            not opening_bid.is_finite()
-            or not minimum_increment.is_finite()
-            or opening_bid <= 0
-            or minimum_increment <= 0
-            or opening_bid.as_tuple().exponent < -2
-            or minimum_increment.as_tuple().exponent < -2
-            or opening_bid >= Decimal("10000000000")
-            or minimum_increment >= Decimal("10000000000")
-        ):
-            flash("La oferta inicial y el incremento deben ser importes válidos.", "error")
-        elif auction_ends_at <= utc_now():
-            flash("La fecha de cierre debe ser futura (se interpreta como UTC).", "error")
-        elif image_url and (
-            parsed_image_url.scheme not in {"http", "https"} or not parsed_image_url.netloc
-        ):
-            flash("La imagen debe usar una dirección HTTP o HTTPS válida.", "error")
-        elif len(description) > 10000:
-            flash("La descripción no puede superar 10 000 caracteres.", "error")
-        else:
-            vehicle = Vehicle(
-                title=title,
-                description=description,
-                make=make,
-                model=model,
-                year=year,
-                mileage=mileage,
-                current_bid=opening_bid,
-                minimum_increment=minimum_increment,
-                location=location,
-                image_url=image_url,
-                auction_ends_at=auction_ends_at,
-                seller_id=g.user.id,
-                status="draft",
-                review_status="pending",
-            )
-            db.session.add(vehicle)
-            db.session.commit()
-            flash("Subasta enviada. Se publicará cuando el administrador la apruebe.", "success")
-            return redirect(url_for("auctions.dashboard"))
-
-    return render_template("auctions/create.html")
+@role_required("admin")
+def create_vehicle_redirect():
+    return redirect(url_for("admin.create_auction"))
 
 
 @auctions.post("/vehiculos/<int:vehicle_id>/ofertas")
 @login_required
+@role_required("client", "admin")
 def place_bid(vehicle_id):
     vehicle = db.session.execute(
-        select(Vehicle)
-        .where(Vehicle.id == vehicle_id)
-        .with_for_update()
+        select(Vehicle).where(Vehicle.id == vehicle_id).with_for_update()
     ).scalar_one_or_none()
     if vehicle is None:
         abort(404)
-
-    if vehicle.seller_id == g.user.id:
-        flash("No puedes ofertar en tu propia subasta.", "error")
-        return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
-    if (
-        vehicle.status != "active"
-        or vehicle.review_status != "approved"
-        or vehicle.auction_ends_at is None
-        or as_utc(vehicle.auction_ends_at) <= utc_now()
-    ):
-        flash("Esta subasta no está abierta para recibir ofertas.", "error")
-        return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
+    if not is_publicly_available(vehicle):
+        abort(409, description="La subasta no está activa dentro de su horario permitido.")
 
     try:
         amount = Decimal(request.form.get("amount", ""))
-    except InvalidOperation:
-        amount = Decimal("NaN")
+    except (InvalidOperation, ValueError):
+        abort(400, description="Ingresa un monto de oferta válido.")
 
     minimum_bid = vehicle.current_bid + vehicle.minimum_increment
     if (
@@ -189,25 +120,20 @@ def place_bid(vehicle_id):
         or amount.as_tuple().exponent < -2
         or amount >= Decimal("10000000000")
     ):
-        flash(f"La oferta mínima válida es ${minimum_bid:,.2f}.", "error")
-        return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
+        abort(400, description=f"La oferta debe ser de al menos ${minimum_bid:,.2f}.")
 
     db.session.add(Bid(amount=amount, vehicle=vehicle, bidder=g.user))
     vehicle.current_bid = amount
     db.session.commit()
-    flash("Tu oferta fue registrada.", "success")
     return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
 
 
 @auctions.get("/cuenta")
 @login_required
 def dashboard():
-    my_vehicles = (
-        Vehicle.query.filter_by(seller_id=g.user.id)
-        .order_by(Vehicle.id.desc())
+    my_bids = (
+        Bid.query.filter_by(bidder_id=g.user.id)
+        .order_by(Bid.created_at.desc())
         .all()
     )
-    my_bids = Bid.query.filter_by(bidder_id=g.user.id).order_by(Bid.created_at.desc()).all()
-    return render_template(
-        "account/dashboard.html", vehicles=my_vehicles, bids=my_bids
-    )
+    return render_template("account/dashboard.html", bids=my_bids)
