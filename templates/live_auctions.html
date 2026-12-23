@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Subastas en vivo | A Better Bid{% endblock %}
+
+{% block content %}
+<section class="listing-page">
+  <div class="container">
+    <div class="account-panel" style="max-width:760px;text-align:center;">
+      <span class="eyebrow eyebrow-dark">SUBASTAS EN VIVO</span>
+      <h1>Acceso por invitación</h1>
+      <p>Las subastas en vivo estarán disponibles únicamente mediante invitación directa del administrador. Por el momento, esta función no está habilitada.</p>
+      <a class="btn btn-search" href="{{ url_for('auctions.vehicles') }}">Explorar subastas disponibles</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -13,6 +13,7 @@ from sqlalchemy import (
     false,
     func,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -125,6 +126,51 @@ class Vehicle(db.Model):
         order_by="Bid.created_at.desc()",
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+    images: Mapped[list["VehicleImage"]] = relationship(
+        back_populates="vehicle",
+        order_by="VehicleImage.position, VehicleImage.id",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class VehicleImage(db.Model):
+    __tablename__ = "vehicle_images"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    vehicle_id: Mapped[int] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    image_url: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(),
+    )
+    vehicle: Mapped[Vehicle] = relationship(back_populates="images")
+
+
+class AdminSettings(db.Model):
+    __tablename__ = "admin_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    display_name: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="A Better Bid"
+    )
+    contact_email: Mapped[str | None] = mapped_column(String(254))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    whatsapp: Mapped[str | None] = mapped_column(String(40))
+    address: Mapped[str | None] = mapped_column(String(255))
+    signature: Mapped[str | None] = mapped_column(Text)
+    smtp_host: Mapped[str | None] = mapped_column(String(255))
+    smtp_port: Mapped[int | None] = mapped_column(nullable=True)
+    smtp_user: Mapped[str | None] = mapped_column(String(254))
+    smtp_password: Mapped[str | None] = mapped_column(String(255))
+    smtp_use_tls: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
     )
 
 

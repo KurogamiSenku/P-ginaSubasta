@@ -5,6 +5,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, sessi
 
 from extensions import db
 from models import User
+from mail_service import send_mail, signed_message_body
 
 auth = Blueprint("auth", __name__)
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -42,7 +43,13 @@ def register():
             db.session.commit()
             session.clear()
             session["user_id"] = user.id
-            flash("Tu cuenta está lista. Puedes comprar y publicar vehículos.", "success")
+            welcome_body = signed_message_body(
+                f"Hola {user.name},",
+                "Tu cuenta fue creada correctamente. Ya puedes explorar vehículos, "
+                "ofertar y contactar al administrador desde las páginas de subasta.",
+            )
+            send_mail(user.email, "Bienvenido a A Better Bid", welcome_body)
+            flash("Tu cuenta está lista. Puedes explorar vehículos y contactar al administrador.", "success")
             return redirect(url_for("auctions.dashboard"))
 
     return render_template("auth/register.html")

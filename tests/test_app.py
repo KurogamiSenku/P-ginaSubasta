@@ -1,10 +1,11 @@
 import unittest
+from io import BytesIO
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from app import create_app
 from extensions import db
-from models import Bid, User, Vehicle
+from models import AdminSettings, Bid, User, Vehicle, VehicleImage
 
 
 class MarketplaceRoleTests(unittest.TestCase):
@@ -369,6 +370,63 @@ class MarketplaceRoleTests(unittest.TestCase):
         user = User.query.filter_by(email="admin@example.com").one()
         self.assertEqual(user.role, "admin")
         self.assertTrue(user.is_admin)
+
+    def test_live_auction_page_states_invitation_only(self):
+        response = self.client.get("/subastas-en-vivo")
+        page = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Acceso por invitación", page)
+
+    def test_contact_route_requires_login(self):
+        vehicle = self.create_vehicle()
+        response = self.client.post(
+            f"/vehiculos/{vehicle.id}/contactar",
+            data={"message": "Quiero más información."},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/iniciar-sesion", response.headers["Location"])
+
+    def test_admin_can_save_professional_contact_settings(self):
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        response = self.client.post(
+            "/admin/configuracion",
+            data={
+                "display_name": "Subastas del Norte",
+                "contact_email": "ventas@example.com",
+                "phone": "+1 555 1234",
+                "whatsapp": "+1 555 1234",
+                "address": "Miami, FL",
+                "signature": "Atentamente,\nEquipo de Subastas",
+                "smtp_host": "smtp.example.com",
+                "smtp_port": "587",
+                "smtp_user": "ventas@example.com",
+                "smtp_password": "smtp-secret",
+                "smtp_use_tls": "1",
+            },
+        )
+        settings = db.session.get(AdminSettings, 1)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(settings.display_name, "Subastas del Norte")
+        self.assertEqual(settings.contact_email, "ventas@example.com")
+        self.assertTrue(settings.smtp_use_tls)
+
+    def test_admin_can_upload_multiple_vehicle_images(self):
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        data = self.valid_auction_form()
+        data["image_files"] = [
+            (BytesIO(b"first-image"), "first.jpg"),
+            (BytesIO(b"second-image"), "second.png"),
+        ]
+        response = self.client.post(
+            "/admin/subastas/nueva",
+            data=data,
+            content_type="multipart/form-data",
+        )
+        vehicle = Vehicle.query.filter_by(title="Ford Mustang").one()
+        images = VehicleImage.query.filter_by(vehicle_id=vehicle.id).all()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(images), 2)
+        self.assertTrue(vehicle.image_url)
 
 
 if __name__ == "__main__":

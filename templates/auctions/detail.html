@@ -14,6 +14,15 @@
         <span class="glyphicon glyphicon-camera" aria-hidden="true"></span>
         {% endif %}
       </div>
+      {% if vehicle.images %}
+      <div class="vehicle-gallery" aria-label="Galería de imágenes">
+        {% for image in vehicle.images %}
+        <button type="button" class="vehicle-gallery-thumb" data-gallery-image="{{ image.image_url }}">
+          <img src="{{ image.image_url }}" alt="Fotografía {{ loop.index }} de {{ vehicle.title }}">
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
       <div class="auction-summary">
         <span class="eyebrow eyebrow-dark">{{ vehicle.year }} &middot; {{ vehicle.location }}</span>
         <h1>{{ vehicle.title }}</h1>
@@ -41,6 +50,19 @@
         <a class="btn btn-search" href="{{ url_for('auth.login', next=request.path) }}">Inicia sesión para ofertar</a>
         {% elif not auction_open %}
         <p class="auction-closed">Esta subasta no está abierta para recibir ofertas.</p>
+        {% endif %}
+        {% if current_user %}
+        <form action="{{ url_for('auctions.contact_administrator', vehicle_id=vehicle.id) }}" method="post" class="contact-admin-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="contact-message">Hablar con el administrador</label>
+          <textarea class="form-control" id="contact-message" name="message" rows="3" maxlength="5000" required placeholder="Escribe tu consulta sobre este vehículo"></textarea>
+          <button class="btn btn-default" type="submit">Enviar consulta por correo</button>
+        </form>
+        {% else %}
+        <div class="contact-admin-locked">
+          <p>Para hablar con el administrador debes iniciar sesión con tu correo registrado.</p>
+          <a class="btn btn-default" href="{{ url_for('auth.login', next=request.path) }}">Iniciar sesión para contactar</a>
+        </div>
         {% endif %}
       </div>
     </div>

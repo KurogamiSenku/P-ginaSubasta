@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from auctions import as_utc
 from auth_utils import login_required, role_required
 from extensions import db
-from models import User, Vehicle
+from models import AdminSettings, User, Vehicle, VehicleImage
 from werkzeug.utils import secure_filename
 
 admin = Blueprint("admin", __name__, url_prefix="/admin")
@@ -73,6 +73,19 @@ def _save_vehicle_image(upload):
     if not destination.exists():
         destination.write_bytes(content)
     return url_for("static", filename=f"uploads/vehicles/{filename}"), None
+
+
+def _save_vehicle_images(uploads):
+    urls = []
+    for upload in uploads:
+        if not upload or not upload.filename:
+            continue
+        url, error = _save_vehicle_image(upload)
+        if error:
+            return [], error
+        if url:
+            urls.append(url)
+    return urls, None
 
 
 def _parse_vehicle_form():
@@ -201,12 +214,16 @@ def create_auction():
         return _render_auction_form()
     values, error = _parse_vehicle_form()
     uploaded_url, upload_error = _save_vehicle_image(request.files.get("image_file"))
+    gallery_urls, gallery_error = _save_vehicle_images(request.files.getlist("image_files"))
+    upload_error = upload_error or gallery_error
     error = error or upload_error
     if error:
         flash(error, "error")
         return _render_auction_form(status=400)
     if uploaded_url:
         values["image_url"] = uploaded_url
+    if not uploaded_url and gallery_urls:
+        values["image_url"] = gallery_urls[0]
     vehicle = Vehicle(
         **values,
         status="borrador",
@@ -214,6 +231,9 @@ def create_auction():
         seller_id=None,
     )
     db.session.add(vehicle)
+    db.session.flush()
+    for position, image_url in enumerate(gallery_urls):
+        db.session.add(VehicleImage(vehicle_id=vehicle.id, image_url=image_url, position=position))
     db.session.commit()
     flash("Subasta creada como borrador.", "success")
     return redirect(url_for("admin.dashboard"))
@@ -228,6 +248,8 @@ def edit_auction(vehicle_id):
         return _render_auction_form(vehicle)
     values, error = _parse_vehicle_form()
     uploaded_url, upload_error = _save_vehicle_image(request.files.get("image_file"))
+    gallery_urls, gallery_error = _save_vehicle_images(request.files.getlist("image_files"))
+    upload_error = upload_error or gallery_error
     error = error or upload_error
     if error:
         flash(error, "error")
@@ -239,8 +261,12 @@ def edit_auction(vehicle_id):
         abort(409, description="No se pueden cambiar importes o moneda después de recibir ofertas.")
     if uploaded_url:
         values["image_url"] = uploaded_url
+    elif gallery_urls and not vehicle.image_url:
+        values["image_url"] = gallery_urls[0]
     for key, value in values.items():
         setattr(vehicle, key, value)
+    for position, image_url in enumerate(gallery_urls, start=len(vehicle.images)):
+        db.session.add(VehicleImage(vehicle_id=vehicle.id, image_url=image_url, position=position))
     db.session.commit()
     flash("Subasta actualizada.", "success")
     return redirect(url_for("admin.dashboard"))
@@ -311,6 +337,55 @@ def update_user_role(user_id):
     db.session.commit()
     flash("Rol de usuario actualizado.", "success")
     return redirect(url_for("admin.dashboard"))
+
+
+@admin.route("/configuracion", methods=["GET", "POST"])
+@login_required
+@role_required("admin")
+def settings():
+    admin_settings = db.session.get(AdminSettings, 1)
+    if admin_settings is None:
+        admin_settings = AdminSettings(id=1, display_name="A Better Bid")
+        db.session.add(admin_settings)
+        db.session.flush()
+
+    if request.method == "POST":
+        display_name = request.form.get("display_name", "").strip()
+        contact_email = request.form.get("contact_email", "").strip().lower() or None
+        smtp_host = request.form.get("smtp_host", "").strip() or None
+        smtp_user = request.form.get("smtp_user", "").strip() or None
+        smtp_password = request.form.get("smtp_password", "").strip()
+        smtp_port = request.form.get("smtp_port", "").strip()
+
+        if not display_name or len(display_name) > 120:
+            flash("El nombre visible del administrador es obligatorio.", "error")
+            return render_template("admin/settings.html", settings=admin_settings), 400
+        if contact_email and not EMAIL_PATTERN.fullmatch(contact_email):
+            flash("Escribe un correo de contacto válido.", "error")
+            return render_template("admin/settings.html", settings=admin_settings), 400
+        try:
+            smtp_port_value = int(smtp_port) if smtp_port else None
+        except ValueError:
+            flash("El puerto SMTP debe ser un número.", "error")
+            return render_template("admin/settings.html", settings=admin_settings), 400
+
+        admin_settings.display_name = display_name
+        admin_settings.contact_email = contact_email
+        admin_settings.phone = request.form.get("phone", "").strip() or None
+        admin_settings.whatsapp = request.form.get("whatsapp", "").strip() or None
+        admin_settings.address = request.form.get("address", "").strip() or None
+        admin_settings.signature = request.form.get("signature", "").strip() or None
+        admin_settings.smtp_host = smtp_host
+        admin_settings.smtp_port = smtp_port_value
+        admin_settings.smtp_user = smtp_user
+        if smtp_password:
+            admin_settings.smtp_password = smtp_password
+        admin_settings.smtp_use_tls = request.form.get("smtp_use_tls") == "1"
+        db.session.commit()
+        flash("Configuración profesional guardada.", "success")
+        return redirect(url_for("admin.settings"))
+
+    return render_template("admin/settings.html", settings=admin_settings)
 
 
 @click.command("create-admin")

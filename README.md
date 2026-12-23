@@ -80,6 +80,9 @@ También puedes usar `.env.example` como referencia para las variables de entorn
 - Las subastas aceptan ofertas con incremento mínimo definido por el vendedor. No se puede ofertar en una subasta propia ni fuera del plazo.
 - El panel personal reúne subastas del vendedor e historial de ofertas del comprador.
 - Los formularios POST están protegidos con CSRF y las contraseñas se guardan mediante hashes.
+- El administrador puede publicar subastas, cargar una galería de imágenes y personalizar sus datos profesionales y SMTP.
+- Los visitantes pueden explorar y abrir vehículos sin iniciar sesión. Para ofertar o contactar al administrador deben registrarse.
+- La sección de subastas en vivo informa que el acceso será por invitación; la transmisión en vivo no está implementada.
 
 La plataforma no procesa pagos ni adjudica automáticamente un vehículo al cerrar la subasta. Al iniciar con una base vacía, el inventario presenta un mensaje de estado vacío; no se generan anuncios ficticios.
 

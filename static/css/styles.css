@@ -144,6 +144,14 @@ a:hover, a:focus { text-decoration: none; }
 .auction-detail { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; display: grid; grid-template-columns: 1.2fr .8fr; overflow: hidden; }
 .auction-photo { align-items: center; background: #e7e7e7; display: flex; justify-content: center; min-height: 390px; }
 .auction-photo img { height: 100%; max-height: 520px; object-fit: cover; width: 100%; }
+.vehicle-gallery { display: flex; gap: 8px; grid-column: 1; margin: 12px 0 0; max-width: 100%; overflow-x: auto; padding: 0 12px 12px; }
+.vehicle-gallery-thumb { background: #fff; border: 2px solid transparent; border-radius: 6px; flex: 0 0 86px; height: 64px; overflow: hidden; padding: 2px; }
+.vehicle-gallery-thumb:hover, .vehicle-gallery-thumb:focus { border-color: var(--blue); }
+.vehicle-gallery-thumb img { height: 100%; object-fit: cover; width: 100%; }
+.contact-admin-form, .contact-admin-locked { border-top: 1px solid #edf1ed; margin-top: 18px; padding-top: 16px; }
+.contact-admin-form label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 7px; }
+.contact-admin-form textarea { margin-bottom: 10px; resize: vertical; }
+.contact-admin-locked p { color: var(--muted); font-size: 12px; }
 .auction-summary { padding: 30px; }.auction-summary h1 { font-size: 27px; }.auction-description { border-top: 1px solid #eee; padding-top: 15px; white-space: pre-line; }
 .auction-price { border-top: 1px solid #eee; display: flex; flex-direction: column; margin-top: 18px; padding-top: 15px; }.auction-price strong { color: var(--navy); font-size: 27px; }
 .bid-form { margin-top: 18px; }.auction-closed { background: #f4f4f4; margin-top: 15px; padding: 12px; }

@@ -30,4 +30,14 @@
       });
     }
   );
+
+  Array.prototype.forEach.call(
+    document.querySelectorAll("[data-gallery-image]"),
+    function (thumb) {
+      thumb.addEventListener("click", function () {
+        var photo = document.querySelector(".auction-photo img");
+        if (photo) photo.src = thumb.getAttribute("data-gallery-image");
+      });
+    }
+  );
 }());

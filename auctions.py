@@ -7,6 +7,7 @@ from sqlalchemy import or_, select
 from auth_utils import login_required, role_required
 from extensions import db
 from models import Bid, Vehicle
+from mail_service import send_mail, signed_message_body
 
 auctions = Blueprint("auctions", __name__)
 
@@ -73,6 +74,11 @@ def vehicles():
     )
 
 
+@auctions.get("/subastas-en-vivo")
+def live_auctions():
+    return render_template("live_auctions.html")
+
+
 @auctions.get("/vehiculos/<int:vehicle_id>")
 def vehicle_detail(vehicle_id):
     vehicle = db.get_or_404(Vehicle, vehicle_id)
@@ -87,6 +93,46 @@ def vehicle_detail(vehicle_id):
         next_bid=next_bid,
         auction_open=auction_open,
     )
+
+
+@auctions.post("/vehiculos/<int:vehicle_id>/contactar")
+@login_required
+def contact_administrator(vehicle_id):
+    vehicle = db.get_or_404(Vehicle, vehicle_id)
+    message = request.form.get("message", "").strip()
+    if not message or len(message) > 5000:
+        abort(400, description="Escribe un mensaje válido de máximo 5000 caracteres.")
+
+    from mail_service import get_admin_settings
+
+    settings = get_admin_settings()
+    recipient = settings.contact_email
+    if not recipient:
+        flash("El administrador todavía no configuró su correo profesional.", "error")
+        return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
+
+    admin_body = signed_message_body(
+        f"Hola {settings.display_name},",
+        f"{g.user.name} ({g.user.email}) quiere hablar contigo sobre:\n"
+        f"{vehicle.year} {vehicle.make} {vehicle.model} - {vehicle.title}\n\n"
+        f"Mensaje:\n{message}",
+    )
+    sent, mail_error = send_mail(
+        recipient,
+        f"Consulta sobre {vehicle.title}",
+        admin_body,
+    )
+    if sent:
+        confirmation = signed_message_body(
+            f"Hola {g.user.name},",
+            f"Recibimos tu consulta sobre {vehicle.title}. "
+            f"El administrador se pondrá en contacto contigo.",
+        )
+        send_mail(g.user.email, f"Consulta recibida: {vehicle.title}", confirmation)
+        flash("Tu mensaje fue enviado al administrador.", "success")
+    else:
+        flash(mail_error or "No se pudo enviar el mensaje.", "error")
+    return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
 
 
 @auctions.route("/vender/vehiculos/nuevo", methods=["GET", "POST"])
