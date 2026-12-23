@@ -77,10 +77,17 @@ También puedes usar `.env.example` como referencia para las variables de entorn
 - Registro, inicio y cierre de sesión; el registro público nunca puede crear administradores.
 - Solo el administrador crea, edita y publica subastas, y actúa como intermediario entre vendedor y comprador.
 - Quien quiera vender envía sus datos en `/vender`. La solicitud queda en el panel y, si el correo está configurado, también se notifica por correo.
-- Las subastas programadas abren y cierran según sus fechas (UTC). El estado se actualiza al visitar el sitio.
+- Las subastas programadas abren y cierran según sus fechas, que se escriben en hora de Colombia (`SITE_TIMEZONE`). El estado se actualiza al visitar el sitio.
 - La primera oferta puede igualar el precio inicial; las siguientes deben sumar el incremento mínimo.
 - Al cerrar, el panel muestra al ganador y sus datos de contacto; cada cliente ve en su cuenta si ganó.
 - `/calendario` muestra las subastas abiertas y próximas. No hay subastas en vivo.
+- **Cómpralo ahora:** precio fijo opcional. El cliente solicita la compra y el administrador la confirma; la subasta sigue abierta hasta que él la cancele.
+- El administrador no puede ofertar ni comprar.
+- Las fotos de los vehículos se ven en un visor con miniaturas, zoom y pantalla completa.
+- `flask --app app seed-demo` crea o actualiza 19 vehículos de prueba (créditos de las fotos en `static/images/demo/CREDITOS.md`).
+- Favoritos por cuenta, cuenta regresiva y filtros con cantidades.
+- `/calculadora` usa la comisión y el cargo fijo definidos en **Datos y correo**.
+- El nombre del sitio se cambia con la variable de entorno `SITE_NAME`.
 - Los formularios POST están protegidos con CSRF y las contraseñas de los usuarios se guardan mediante hashes.
 
 La plataforma no procesa pagos: el administrador coordina el pago y la entrega con el ganador.

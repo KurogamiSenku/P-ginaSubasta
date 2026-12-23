@@ -14,6 +14,7 @@ from sqlalchemy import (
     func,
     text,
     true,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -62,6 +63,9 @@ class Vehicle(db.Model):
         CheckConstraint("current_bid >= 0", name="ck_vehicle_current_bid"),
         CheckConstraint("minimum_increment > 0", name="ck_vehicle_minimum_increment"),
         CheckConstraint(
+            "buy_now_price IS NULL OR buy_now_price > 0", name="ck_vehicle_buy_now_price"
+        ),
+        CheckConstraint(
             "auction_starts_at IS NULL OR auction_ends_at IS NULL "
             "OR auction_starts_at < auction_ends_at",
             name="ck_vehicle_auction_window",
@@ -90,6 +94,8 @@ class Vehicle(db.Model):
     damage_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     condition_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
     title_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    fuel_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    buy_now_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     year: Mapped[int] = mapped_column(nullable=False)
     mileage: Mapped[int] = mapped_column(
         nullable=False, default=0, server_default=text("0")
@@ -146,6 +152,17 @@ class Vehicle(db.Model):
             return self.current_bid
         return self.current_bid + self.minimum_increment
 
+    @property
+    def can_buy_now(self) -> bool:
+        """El precio fijo deja de ofrecerse cuando las ofertas lo alcanzan."""
+        return self.buy_now_price is not None and self.current_bid < self.buy_now_price
+
+    @property
+    def photos(self) -> list[str]:
+        """Foto principal seguida de la galería, sin repetir imágenes."""
+        urls = [self.image_url, *(image.image_url for image in self.images)]
+        return list(dict.fromkeys(url for url in urls if url))
+
 
 class VehicleImage(db.Model):
     __tablename__ = "vehicle_images"
@@ -165,12 +182,27 @@ class VehicleImage(db.Model):
     vehicle: Mapped[Vehicle] = relationship(back_populates="images")
 
 
+class Favorite(db.Model):
+    __tablename__ = "favorites"
+    __table_args__ = (
+        UniqueConstraint("user_id", "vehicle_id", name="uq_favorite_user_vehicle"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    vehicle_id: Mapped[int] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+
 class ContactRequest(db.Model):
     """Mensajes para el administrador: propuestas de venta y consultas."""
 
     __tablename__ = "contact_requests"
     __table_args__ = (
-        CheckConstraint("kind IN ('venta', 'consulta')", name="ck_contact_request_kind"),
+        CheckConstraint("kind IN ('venta', 'consulta', 'compra')", name="ck_contact_request_kind"),
         CheckConstraint(
             "status IN ('nueva', 'contactada', 'cerrada')",
             name="ck_contact_request_status",
@@ -218,6 +250,8 @@ class AdminSettings(db.Model):
     whatsapp: Mapped[str | None] = mapped_column(String(40))
     address: Mapped[str | None] = mapped_column(String(255))
     signature: Mapped[str | None] = mapped_column(Text)
+    fee_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    fee_fixed: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     smtp_host: Mapped[str | None] = mapped_column(String(255))
     smtp_port: Mapped[int | None] = mapped_column(nullable=True)
     smtp_user: Mapped[str | None] = mapped_column(String(254))

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Centro de ayuda | {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="listing-page">
+  <div class="container help-page">
+    <h1>Centro de ayuda</h1>
+    <section class="detail-block">
+      <h2>Comprar</h2>
+      <details><summary>¿Cómo hago una oferta?</summary><p>Crea una cuenta, entra al vehículo y escribe un monto igual o mayor al mínimo indicado. En <strong>Mi cuenta</strong> ves si vas ganando.</p></details>
+      <details><summary>¿Cómo funciona Cómpralo ahora?</summary><p>Algunos vehículos tienen un precio fijo. Al solicitar la compra, el administrador confirma la disponibilidad y coordina el pago. La subasta sigue abierta hasta que él confirme.</p></details>
+      <details><summary>¿Qué pasa si gano la subasta?</summary><p>Lo verás en <strong>Mi cuenta</strong> y el administrador se comunicará contigo para acordar el pago y la entrega. Esta página no recibe pagos.</p></details>
+      <details><summary>¿Cuánto pago además de mi oferta?</summary><p>Consulta la <a href="{{ url_for('auctions.fee_calculator') }}">calculadora de cargos</a>.</p></details>
+    </section>
+    <section class="detail-block">
+      <h2>Vender</h2>
+      <details><summary>¿Cómo vendo mi vehículo?</summary><p>Envía los datos desde <a href="{{ url_for('auctions.sell_vehicle') }}">Vender mi auto</a>. El administrador lo revisa, acuerda las condiciones contigo y publica la subasta.</p></details>
+    </section>
+    <section class="detail-block" id="contacto">
+      <h2>Contacto</h2>
+      {% if professional_settings.contact_email or professional_settings.whatsapp or professional_settings.phone %}
+      <div class="sell-contact">
+        {% if professional_settings.contact_email %}<a href="mailto:{{ professional_settings.contact_email }}">{{ professional_settings.contact_email }}</a>{% endif %}
+        {% if professional_settings.whatsapp %}<a href="https://wa.me/{{ professional_settings.whatsapp|select('in', '0123456789')|join }}" target="_blank" rel="noopener">WhatsApp {{ professional_settings.whatsapp }}</a>{% endif %}
+        {% if professional_settings.phone %}<a href="tel:{{ professional_settings.phone }}">Tel. {{ professional_settings.phone }}</a>{% endif %}
+      </div>
+      {% else %}
+      <p>El administrador todavía no ha publicado sus datos de contacto.</p>
+      {% endif %}
+      <p>Si tu pregunta es sobre un vehículo, escríbela desde la página de ese vehículo.</p>
+    </section>
+  </div>
+</section>
+{% endblock %}

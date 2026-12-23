@@ -45,6 +45,8 @@
             );
         });
 
+    });
+
         document.querySelectorAll(".nav-dropdown").forEach(dropdown => {
             let closeTimer = null;
             dropdown.addEventListener("mouseenter", () => {
@@ -81,7 +83,6 @@
                 }
             });
         });
-    });
 
     const headerTranslations = {
         es: {
@@ -257,40 +258,121 @@
     // 4. GALERÍA DE VEHÍCULOS
     // ==========================================
 
-    document.querySelectorAll("[data-gallery-image]").forEach(thumb => {
+    const galleryPhoto = document.querySelector("[data-gallery-photo]");
+    const lightbox = document.querySelector("[data-lightbox]");
 
-        thumb.addEventListener("click", function () {
+    if (galleryPhoto && lightbox) {
+        const lightboxPhoto = lightbox.querySelector("[data-lightbox-photo]");
+        const stage = lightbox.querySelector("[data-lightbox-stage]");
+        const thumbs = Array.from(document.querySelectorAll("[data-gallery-image]"));
+        const photos = Array.from(new Set(thumbs.map(thumb => thumb.dataset.galleryImage)));
+        const zoomLevels = [1, 1.75, 2.5, 4];
+        let current = 0;
+        let zoom = 0;
 
-            const photo = document.querySelector(".auction-photo img");
-
-            if (!photo) return;
-
-            const imageUrl = thumb.getAttribute("data-gallery-image");
-
-            if (!imageUrl) return;
-
-            photo.src = imageUrl;
-        });
-
-        // Galerías dentro de las tarjetas de próximas subastas
-        document.querySelectorAll("[data-auction-gallery-image]").forEach(thumb => {
-            thumb.addEventListener("click", function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-
-                const card = thumb.closest(".auction-card");
-                const photo = card ? card.querySelector("[data-auction-main-photo], .auction-vehicle-photo") : null;
-                const imageUrl = thumb.getAttribute("data-auction-gallery-image");
-
-                if (!photo || !imageUrl) return;
-
-                photo.hidden = false;
-                photo.src = imageUrl;
-                card.querySelectorAll(".auction-card-thumb").forEach(button => {
-                    button.classList.toggle("active", button === thumb);
-                });
+        const showPhoto = index => {
+            if (photos.length < 2) return;
+            current = (index + photos.length) % photos.length;
+            galleryPhoto.src = photos[current];
+            lightboxPhoto.src = photos[current];
+            thumbs.forEach(thumb => {
+                thumb.classList.toggle("active", thumb.dataset.galleryImage === photos[current]);
             });
+            document.querySelectorAll("[data-gallery-position]").forEach(label => {
+                label.textContent = (current + 1) + " / " + photos.length;
+            });
+            setZoom(0);
+        };
+
+        // El zoom agranda la imagen dentro de un contenedor con desplazamiento,
+        // y conserva bajo el cursor el punto que se está mirando.
+        const setZoom = (level, clientX, clientY) => {
+            const before = lightboxPhoto.getBoundingClientRect();
+            const area = stage.getBoundingClientRect();
+            const pointX = clientX === undefined ? area.left + area.width / 2 : clientX;
+            const pointY = clientY === undefined ? area.top + area.height / 2 : clientY;
+            const ratioX = before.width ? (pointX - before.left) / before.width : .5;
+            const ratioY = before.height ? (pointY - before.top) / before.height : .5;
+            zoom = Math.max(0, Math.min(level, zoomLevels.length - 1));
+            stage.classList.toggle("zoomed", zoom > 0);
+            const fit = Math.min(
+                stage.clientWidth / (lightboxPhoto.naturalWidth || 1),
+                stage.clientHeight / (lightboxPhoto.naturalHeight || 1)
+            );
+            lightboxPhoto.style.width = zoom
+                ? lightboxPhoto.naturalWidth * fit * zoomLevels[zoom] + "px"
+                : "";
+            if (zoom) {
+                const after = lightboxPhoto.getBoundingClientRect();
+                stage.scrollLeft += after.left + after.width * ratioX - pointX;
+                stage.scrollTop += after.top + after.height * ratioY - pointY;
+            }
+            lightbox.querySelector('[data-lightbox-zoom="-1"]').disabled = zoom === 0;
+            lightbox.querySelector('[data-lightbox-zoom="1"]').disabled = zoom === zoomLevels.length - 1;
+        };
+
+        thumbs.forEach(thumb => {
+            const show = () => showPhoto(photos.indexOf(thumb.dataset.galleryImage));
+            thumb.addEventListener("click", show);
+            if (!lightbox.contains(thumb)) thumb.addEventListener("mouseenter", show);
         });
+        document.querySelectorAll("[data-gallery-step]").forEach(button => {
+            button.addEventListener("click", () => showPhoto(current + Number(button.dataset.galleryStep)));
+        });
+        document.querySelector("[data-lightbox-open]").addEventListener("click", () => {
+            lightbox.showModal();
+            document.body.classList.add("lightbox-open");
+            setZoom(0);
+        });
+        lightbox.addEventListener("close", () => document.body.classList.remove("lightbox-open"));
+        lightbox.querySelector("[data-lightbox-close]").addEventListener("click", () => lightbox.close());
+        lightbox.querySelectorAll("[data-lightbox-zoom]").forEach(button => {
+            button.addEventListener("click", () => setZoom(zoom + Number(button.dataset.lightboxZoom)));
+        });
+        lightbox.addEventListener("keydown", event => {
+            if (event.key === "ArrowLeft") showPhoto(current - 1);
+            if (event.key === "ArrowRight") showPhoto(current + 1);
+            if (event.key === "+") setZoom(zoom + 1);
+            if (event.key === "-") setZoom(zoom - 1);
+        });
+        stage.addEventListener("wheel", event => {
+            event.preventDefault();
+            setZoom(zoom + (event.deltaY < 0 ? 1 : -1), event.clientX, event.clientY);
+        }, { passive: false });
+
+        // Arrastrar mueve la foto ampliada; sin zoom, deslizar cambia de foto.
+        let drag = null;
+        stage.addEventListener("pointerdown", event => {
+            if (event.button !== 0) return;
+            drag = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false };
+            stage.setPointerCapture(event.pointerId);
+        });
+        stage.addEventListener("pointermove", event => {
+            if (!drag) return;
+            const x = event.clientX - drag.x;
+            const y = event.clientY - drag.y;
+            if (Math.abs(x) + Math.abs(y) > 8) drag.moved = true;
+            if (zoom) {
+                stage.scrollLeft = drag.left - x;
+                stage.scrollTop = drag.top - y;
+            }
+        });
+        stage.addEventListener("pointerup", event => {
+            if (!drag) return;
+            const x = event.clientX - drag.x;
+            if (!drag.moved) setZoom(zoom ? 0 : 2, event.clientX, event.clientY);
+            else if (!zoom && Math.abs(x) > 50) showPhoto(current + (x < 0 ? 1 : -1));
+            drag = null;
+        });
+        stage.addEventListener("pointercancel", () => { drag = null; });
+    }
+
+    // Una foto que ya no existe se reemplaza por un aviso, no por un ícono roto.
+    document.querySelectorAll(".vehicle-photo, .photo-stage img, .photo-thumb img, .auction-photo img").forEach(image => {
+        const markMissing = () => image.parentElement.classList.add("photo-missing");
+        if (image.complete && !image.naturalWidth && image.loading !== "lazy") markMissing();
+        image.addEventListener("error", markMissing);
+        image.addEventListener("load", () => image.parentElement.classList.remove("photo-missing"));
     });
 
     // ==========================================
@@ -305,5 +387,37 @@
 
         link.classList.toggle("active", currentPath === linkPath);
     });
+
+    // ==========================================
+    // 6. CIERRE DE SUBASTAS
+    // ==========================================
+
+    document.querySelectorAll("[data-local-time]").forEach(element => {
+        element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
+            dateStyle: "medium", timeStyle: "short"
+        });
+    });
+
+    const countdowns = document.querySelectorAll("[data-countdown]");
+
+    function updateCountdowns() {
+        countdowns.forEach(element => {
+            const seconds = Math.floor((new Date(element.dataset.countdown) - Date.now()) / 1000);
+            element.classList.toggle("ending", seconds < 3600);
+            if (seconds <= 0) {
+                element.textContent = "Subasta cerrada";
+                return;
+            }
+            const days = Math.floor(seconds / 86400);
+            const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+                .map(value => String(value).padStart(2, "0")).join(":");
+            element.textContent = "Cierra en " + (days ? days + " d " : "") + time;
+        });
+    }
+
+    if (countdowns.length) {
+        updateCountdowns();
+        window.setInterval(updateCountdowns, 1000);
+    }
 
 })();

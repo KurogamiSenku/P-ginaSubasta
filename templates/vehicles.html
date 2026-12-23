@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Vehículos en subasta | A Better Bid{% endblock %}
+{% block title %}Vehículos en subasta | {{ site_name }}{% endblock %}
 
 {% block content %}
 <section class="listing-page">
@@ -20,38 +20,56 @@
         <form class="inventory-filters finder-filter-form" action="{{ url_for('auctions.vehicles') }}" method="get">
           <input type="hidden" name="q" value="{{ search }}">
 
+          {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
           <details open>
             <summary>Destacado</summary>
-            <label class="finder-check"><input type="checkbox" name="featured" value="1"> Recién llegado</label>
-            <label class="finder-check"><input type="checkbox" name="active_today" value="1"> En venta hoy</label>
-          </details>
-
-          <details open>
-            <summary>Tipo de auto</summary>
-            {% for type_name in ["Automóvil", "Tracto camión", "Casa rodante", "Motocicleta", "Autobús", "Remolque", "Barco", "Moto acuática", "Moto de nieve", "Maquinaria"] %}
-            <label class="finder-check"><input type="radio" name="type" value="{{ type_name }}" {% if vehicle_type == type_name %}checked{% endif %}> {{ type_name }}</label>
+            {% for name, label, checked, count in (
+              ("new_arrivals", "Recién llegado", new_arrivals, facets.new),
+              ("closing_today", "Cierra en 24 horas", closing_today, facets.today),
+              ("buy_now", "Cómpralo ahora", buy_now, facets.buy_now),
+              ("classic", "Clásico (25 años o más)", classic, facets.classic),
+            ) %}
+            <label class="finder-check"><input type="checkbox" name="{{ name }}" value="1" {% if checked %}checked{% endif %}> {{ label }} <span class="facet-count">{{ count }}</span></label>
             {% endfor %}
           </details>
 
           <details open>
-            <summary>Tipo de daño</summary>
+            <summary>Tipo de vehículo</summary>
+            <label class="finder-check"><input type="radio" name="type" value="" {% if not selected_category %}checked{% endif %}> Todos</label>
+            {% for name, count in facets.types %}
+            <label class="finder-check"><input type="radio" name="type" value="{{ name }}" {% if selected_category == name %}checked{% endif %}> {{ name }} <span class="facet-count">{{ count }}</span></label>
+            {% endfor %}
+          </details>
+
+          <details {% if primary_damage or fuel_type %}open{% endif %}>
+            <summary>Daño y combustible</summary>
             <label>Daño principal
               <select name="damage">
                 <option value="">Todos los daños</option>
-                {% for damage in ["Frontal", "Trasero", "Lateral", "Inundación", "Fuego", "Sin confirmar"] %}
-                <option value="{{ damage }}" {% if primary_damage == damage %}selected{% endif %}>{{ damage }}</option>
+                {% for value, count in facets.damage %}
+                <option value="{{ value }}" {% if primary_damage|lower == value|lower %}selected{% endif %}>{{ value }} ({{ count }})</option>
                 {% endfor %}
+                {% if primary_damage and primary_damage|lower not in facets.damage|map("first")|map("lower") %}<option value="{{ primary_damage }}" selected>{{ primary_damage }} (0)</option>{% endif %}
+              </select>
+            </label>
+            <label>Combustible
+              <select name="fuel">
+                <option value="">Todos</option>
+                {% for value, count in facets.fuel %}
+                <option value="{{ value }}" {% if fuel_type|lower == value|lower %}selected{% endif %}>{{ value }} ({{ count }})</option>
+                {% endfor %}
+                {% if fuel_type and fuel_type|lower not in facets.fuel|map("first")|map("lower") %}<option value="{{ fuel_type }}" selected>{{ fuel_type }} (0)</option>{% endif %}
               </select>
             </label>
           </details>
 
-          <details>
+          <details {% if make or model %}open{% endif %}>
             <summary>Marca y modelo</summary>
             <label>Marca<input name="make" value="{{ make }}" placeholder="Ej. Toyota"></label>
             <label>Modelo<input name="model" value="{{ model }}" placeholder="Ej. Corolla"></label>
           </details>
 
-          <details>
+          <details {% if year_from or year_to %}open{% endif %}>
             <summary>Año</summary>
             <div class="finder-range">
               <label>Desde<input name="year_from" type="number" min="1886" value="{{ year_from }}" placeholder="1900"></label>
@@ -59,12 +77,12 @@
             </div>
           </details>
 
-          <details>
+          <details {% if body_style %}open{% endif %}>
             <summary>Carrocería</summary>
             <label>Estilo<input name="body_style" value="{{ body_style }}" placeholder="Ej. Sedán"></label>
           </details>
 
-          <details>
+          <details {% if mileage_from or mileage_to %}open{% endif %}>
             <summary>Kilometraje</summary>
             <div class="finder-range">
               <label>Desde<input name="mileage_from" type="number" min="0" value="{{ mileage_from }}" placeholder="0"></label>
@@ -72,35 +90,37 @@
             </div>
           </details>
 
-          <details>
+          <details {% if location or state %}open{% endif %}>
             <summary>Ubicación</summary>
             <label>Ciudad<input name="location" value="{{ location }}" placeholder="Ciudad"></label>
             <label>Estado<input name="state" value="{{ state }}" placeholder="FL"></label>
           </details>
 
-          <details>
+          <details {% if title_status or condition_status %}open{% endif %}>
             <summary>Título y condición</summary>
             <label>Estado del título
               <select name="title_status">
                 <option value="">Todos los títulos</option>
-                {% for title in ["Limpio", "Salvamento", "Reparado", "Reconstruido"] %}
-                <option value="{{ title }}" {% if title_status == title %}selected{% endif %}>{{ title }}</option>
+                {% for value, count in facets.title %}
+                <option value="{{ value }}" {% if title_status|lower == value|lower %}selected{% endif %}>{{ value }} ({{ count }})</option>
                 {% endfor %}
+                {% if title_status and title_status|lower not in facets.title|map("first")|map("lower") %}<option value="{{ title_status }}" selected>{{ title_status }} (0)</option>{% endif %}
               </select>
             </label>
             <label>Condición
               <select name="condition">
                 <option value="">Todas</option>
-                {% for value in ["Reparable", "Arrancharía", "Operativo", "No operativo"] %}
-                <option value="{{ value }}" {% if condition_status == value %}selected{% endif %}>{{ value }}</option>
+                {% for value, count in facets.condition %}
+                <option value="{{ value }}" {% if condition_status|lower == value|lower %}selected{% endif %}>{{ value }} ({{ count }})</option>
                 {% endfor %}
+                {% if condition_status and condition_status|lower not in facets.condition|map("first")|map("lower") %}<option value="{{ condition_status }}" selected>{{ condition_status }} (0)</option>{% endif %}
               </select>
             </label>
           </details>
 
           <div class="finder-filter-actions">
             <button type="submit" class="btn btn-search btn-block">Aplicar filtros</button>
-            {% if make or model or body_style or vehicle_type or year_from or year_to or location or state or primary_damage or title_status or condition_status or mileage_from or mileage_to or sort %}
+            {% if has_filters %}
             <a class="text-link" href="{{ url_for('auctions.vehicles') }}">Limpiar filtros</a>
             {% endif %}
           </div>
@@ -109,9 +129,11 @@
 
       <div class="finder-results">
         <div class="finder-results-toolbar">
-          <p class="results-count">{{ vehicles|length }} vehículos encontrados</p>
+          <p class="results-count">{{ vehicles|length }} {{ "vehículo encontrado" if vehicles|length == 1 else "vehículos encontrados" }}</p>
           <form action="{{ url_for('auctions.vehicles') }}" method="get" class="finder-sort">
-            <input type="hidden" name="q" value="{{ search }}">
+            {% for name, value in request.args.items() if name != "sort" and value %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}">
+            {% endfor %}
             <label for="finder-sort-select">Clasificar</label>
             <select id="finder-sort-select" name="sort" onchange="this.form.submit()">
               <option value="ending_soon" {% if sort == "ending_soon" %}selected{% endif %}>Finalizan pronto</option>
@@ -135,9 +157,9 @@
         {% else %}
         <div class="empty-state listing-empty">
           <span class="glyphicon glyphicon-road" aria-hidden="true"></span>
-          <h2>{% if search %}No encontramos resultados{% else %}Próximamente, nuevas subastas{% endif %}</h2>
-          <p>{% if search %}Prueba con otra marca, modelo o ubicación.{% else %}Estamos preparando el inventario. Vuelve pronto para descubrir los vehículos disponibles.{% endif %}</p>
-          {% if search %}<a class="text-link" href="{{ url_for('auctions.vehicles') }}">Limpiar búsqueda <span aria-hidden="true">&rarr;</span></a>{% endif %}
+          <h2>{% if has_filters %}No encontramos resultados{% else %}Próximamente, nuevas subastas{% endif %}</h2>
+          <p>{% if has_filters %}Prueba con otros filtros o con otra búsqueda.{% else %}Estamos preparando el inventario. Vuelve pronto para descubrir los vehículos disponibles.{% endif %}</p>
+          {% if has_filters %}<a class="text-link" href="{{ url_for('auctions.vehicles') }}">Limpiar filtros <span aria-hidden="true">&rarr;</span></a>{% endif %}
         </div>
         {% endif %}
       </div>

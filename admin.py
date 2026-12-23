@@ -4,11 +4,12 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 import click
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 
-from auctions import as_utc
+from auctions import VEHICLE_OPTIONS, VEHICLE_TYPE_CATEGORIES, as_utc, to_local
 from auth_utils import login_required, role_required
 from extensions import db
 from models import AdminSettings, ContactRequest, User, Vehicle, VehicleImage
@@ -33,7 +34,7 @@ def _render_auction_form(vehicle=None, status=200, defaults=None):
         "body_style", "mileage", "mileage_unit", "location", "condition_status",
         "title_status", "primary_damage", "damage_notes", "opening_bid",
         "minimum_increment", "currency", "auction_starts_at", "auction_ends_at",
-        "image_url", "description",
+        "image_url", "description", "fuel_type", "buy_now_price",
     )
     values = {}
     for field in fields:
@@ -41,7 +42,7 @@ def _render_auction_form(vehicle=None, status=200, defaults=None):
         if vehicle is not None:
             value = getattr(vehicle, "current_bid" if field == "opening_bid" else field, "")
             if field in {"auction_starts_at", "auction_ends_at"} and value:
-                value = value.strftime("%Y-%m-%dT%H:%M")
+                value = to_local(value).strftime("%Y-%m-%dT%H:%M")
             default = "" if value is None else str(value)
         values[field] = request.form.get(field, default)
     return render_template(
@@ -49,7 +50,24 @@ def _render_auction_form(vehicle=None, status=200, defaults=None):
         vehicle=vehicle,
         values=values,
         form_error=status >= 400,
+        options={
+            **VEHICLE_OPTIONS,
+            "vehicle_type": [item["aliases"][0] for item in VEHICLE_TYPE_CATEGORIES],
+        },
     ), status
+
+
+def _matches_image_format(content, extension):
+    """Comprueba la firma real del archivo, no solo su extensión."""
+    if extension == ".webp":
+        return content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    signatures = {
+        ".jpg": (b"\xff\xd8\xff",),
+        ".jpeg": (b"\xff\xd8\xff",),
+        ".png": (b"\x89PNG\r\n\x1a\n",),
+        ".gif": (b"GIF87a", b"GIF89a"),
+    }
+    return content.startswith(signatures[extension])
 
 
 def _save_vehicle_image(upload):
@@ -65,9 +83,11 @@ def _save_vehicle_image(upload):
         return None, "La imagen no puede superar 5 MB."
     if not content:
         return None, "El archivo seleccionado está vacío."
+    if not _matches_image_format(content, extension):
+        return None, "El archivo no es una imagen válida o su extensión no corresponde."
     digest = hashlib.sha256(content).hexdigest()
     filename = f"{digest}{extension}"
-    folder = Path(current_app.static_folder) / "uploads" / "vehicles"
+    folder = Path(current_app.config["UPLOAD_FOLDER"])
     folder.mkdir(parents=True, exist_ok=True)
     destination = folder / filename
     if not destination.exists():
@@ -88,6 +108,15 @@ def _save_vehicle_images(uploads):
     return urls, None
 
 
+def _buy_now_error(values, vehicle=None):
+    """Exige un precio fijo mayor al inicial; con ofertas, el monto actual puede superarlo."""
+    if not values or values["buy_now_price"] is None or (vehicle and vehicle.bids):
+        return None
+    if values["buy_now_price"] <= values["current_bid"]:
+        return "El precio de Cómpralo ahora debe ser mayor que la oferta inicial."
+    return None
+
+
 def _parse_vehicle_form():
     data = {key: value.strip() for key, value in request.form.items()}
     try:
@@ -95,6 +124,9 @@ def _parse_vehicle_form():
         mileage = int(data.get("mileage", ""))
         opening_bid = Decimal(data.get("opening_bid", ""))
         minimum_increment = Decimal(data.get("minimum_increment", ""))
+        buy_now_price = (
+            Decimal(data["buy_now_price"]) if data.get("buy_now_price") else None
+        )
     except (ValueError, InvalidOperation):
         return None, "Revisa el año, el kilometraje y los valores de las ofertas."
 
@@ -104,8 +136,8 @@ def _parse_vehicle_form():
             return None
         try:
             return datetime.strptime(value, "%Y-%m-%dT%H:%M").replace(
-                tzinfo=timezone.utc
-            )
+                tzinfo=ZoneInfo(current_app.config["SITE_TIMEZONE"])
+            ).astimezone(timezone.utc)
         except ValueError:
             raise ValueError
 
@@ -142,6 +174,12 @@ def _parse_vehicle_form():
         or minimum_increment >= Decimal("10000000000")
     ):
         return None, "La oferta inicial y el incremento mínimo no son válidos."
+    if buy_now_price is not None and (
+        not buy_now_price.is_finite()
+        or not 0 < buy_now_price < Decimal("10000000000")
+        or buy_now_price.as_tuple().exponent < -2
+    ):
+        return None, "El precio de Cómpralo ahora no es válido."
     if vin and not VIN_PATTERN.fullmatch(vin):
         return None, "El VIN debe tener 17 caracteres válidos."
     if currency and not re.fullmatch(r"[A-Z]{3}", currency):
@@ -151,7 +189,7 @@ def _parse_vehicle_form():
     if auction_starts_at and auction_ends_at and auction_starts_at >= auction_ends_at:
         return None, "La fecha de inicio debe ser anterior a la fecha de cierre."
     is_uploaded_image = bool(
-        re.fullmatch(r"/static/uploads/vehicles/[\w.-]+", image_url or "")
+        re.fullmatch(r"/static/(uploads/vehicles|images/demo)/[\w.-]+", image_url or "")
     )
     if image_url and not is_uploaded_image and (
         image_parts.scheme not in {"http", "https"} or not image_parts.netloc
@@ -165,6 +203,7 @@ def _parse_vehicle_form():
         "primary_damage": 60,
         "condition_status": 30,
         "title_status": 30,
+        "fuel_type": 30,
     }
     for field, maximum in limits.items():
         if len(data.get(field, "")) > maximum:
@@ -190,6 +229,8 @@ def _parse_vehicle_form():
         "title_status": data.get("title_status") or None,
         "primary_damage": data.get("primary_damage") or None,
         "damage_notes": damage_notes or None,
+        "fuel_type": data.get("fuel_type") or None,
+        "buy_now_price": buy_now_price,
         "current_bid": opening_bid,
         "minimum_increment": minimum_increment,
         "currency": currency,
@@ -254,7 +295,7 @@ def create_auction():
     uploaded_url, upload_error = _save_vehicle_image(request.files.get("image_file"))
     gallery_urls, gallery_error = _save_vehicle_images(request.files.getlist("image_files"))
     upload_error = upload_error or gallery_error
-    error = error or upload_error
+    error = error or _buy_now_error(values) or upload_error
     if error:
         flash(error, "error")
         return _render_auction_form(status=400)
@@ -288,7 +329,7 @@ def edit_auction(vehicle_id):
     uploaded_url, upload_error = _save_vehicle_image(request.files.get("image_file"))
     gallery_urls, gallery_error = _save_vehicle_images(request.files.getlist("image_files"))
     upload_error = upload_error or gallery_error
-    error = error or upload_error
+    error = error or _buy_now_error(values, vehicle) or upload_error
     if error:
         flash(error, "error")
         return _render_auction_form(vehicle, status=400)
@@ -303,7 +344,10 @@ def edit_auction(vehicle_id):
         values["image_url"] = gallery_urls[0]
     for key, value in values.items():
         setattr(vehicle, key, value)
-    for position, image_url in enumerate(gallery_urls, start=len(vehicle.images)):
+    removed = set(request.form.getlist("remove_images", type=int))
+    vehicle.images = [image for image in vehicle.images if image.id not in removed]
+    next_position = max((image.position for image in vehicle.images), default=-1) + 1
+    for position, image_url in enumerate(gallery_urls, start=next_position):
         db.session.add(VehicleImage(vehicle_id=vehicle.id, image_url=image_url, position=position))
     db.session.commit()
     flash("Subasta actualizada.", "success")
@@ -383,7 +427,7 @@ def update_user_role(user_id):
 def settings():
     admin_settings = db.session.get(AdminSettings, 1)
     if admin_settings is None:
-        admin_settings = AdminSettings(id=1, display_name="A Better Bid")
+        admin_settings = AdminSettings(id=1, display_name=current_app.config["SITE_NAME"])
         db.session.add(admin_settings)
         db.session.flush()
 
@@ -402,6 +446,23 @@ def settings():
             flash("Escribe un correo de contacto válido.", "error")
             return render_template("admin/settings.html", settings=admin_settings), 400
         try:
+            fees = {
+                name: Decimal(request.form.get(name, "").strip())
+                if request.form.get(name, "").strip()
+                else None
+                for name in ("fee_percent", "fee_fixed")
+            }
+        except InvalidOperation:
+            fees = None
+        if (
+            fees is None
+            or any(value is not None and not value.is_finite() for value in fees.values())
+            or not 0 <= (fees["fee_percent"] or 0) <= 100
+            or not 0 <= (fees["fee_fixed"] or 0) < Decimal("10000000000")
+        ):
+            flash("Revisa la comisión (de 0 a 100 %) y el cargo fijo.", "error")
+            return render_template("admin/settings.html", settings=admin_settings), 400
+        try:
             smtp_port_value = int(smtp_port) if smtp_port else None
         except ValueError:
             flash("El puerto SMTP debe ser un número.", "error")
@@ -413,6 +474,8 @@ def settings():
         admin_settings.whatsapp = request.form.get("whatsapp", "").strip() or None
         admin_settings.address = request.form.get("address", "").strip() or None
         admin_settings.signature = request.form.get("signature", "").strip() or None
+        admin_settings.fee_percent = fees["fee_percent"]
+        admin_settings.fee_fixed = fees["fee_fixed"]
         admin_settings.smtp_host = smtp_host
         admin_settings.smtp_port = smtp_port_value
         admin_settings.smtp_user = smtp_user

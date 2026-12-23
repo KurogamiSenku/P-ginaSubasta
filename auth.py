@@ -1,7 +1,7 @@
 import re
 from urllib.parse import urlsplit
 
-from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
 
 from extensions import db
 from models import User
@@ -48,7 +48,7 @@ def register():
                 "Tu cuenta fue creada correctamente. Ya puedes explorar vehículos, "
                 "ofertar y contactar al administrador desde las páginas de subasta.",
             )
-            send_mail(user.email, "Bienvenido a A Better Bid", welcome_body)
+            send_mail(user.email, f"Bienvenido a {current_app.config['SITE_NAME']}", welcome_body)
             flash("Tu cuenta está lista. Puedes explorar vehículos y contactar al administrador.", "success")
             return redirect(url_for("auctions.dashboard"))
 

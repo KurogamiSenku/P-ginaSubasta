@@ -1,54 +1,82 @@
 {% extends "base.html" %}
 
-{% block title %}{{ vehicle.title }} | A Better Bid{% endblock %}
+{% block title %}{{ vehicle.title }} | {{ site_name }}{% endblock %}
 
 {% block content %}
 <section class="listing-page">
   <div class="container">
-    <a class="text-link back-link" href="{{ url_for('auctions.vehicles') }}">&larr; Volver a subastas</a>
+    <nav class="finder-breadcrumb" aria-label="Ruta">
+      <a href="{{ url_for('auctions.index') }}">Página de inicio</a>
+      <span aria-hidden="true">›</span>
+      <a href="{{ url_for('auctions.vehicles') }}">Vehículos</a>
+      <span aria-hidden="true">›</span>
+      <strong>{{ vehicle.title }}</strong>
+    </nav>
     <div class="auction-detail">
-      <div class="auction-photo">
-        {% if vehicle.image_url %}
-        <img src="{{ vehicle.image_url }}" alt="Fotografía de {{ vehicle.title }}">
-        {% else %}
-        <span class="glyphicon glyphicon-camera" aria-hidden="true"></span>
+      <div class="photo-viewer{{ ' photo-viewer-single' if vehicle.photos|length < 2 }}">
+        {% if vehicle.photos|length > 1 %}
+        <div class="photo-thumbs" aria-label="Fotos del vehículo">
+          {% for photo in vehicle.photos %}
+          <button type="button" class="photo-thumb{{ ' active' if loop.first }}" data-gallery-image="{{ photo }}" aria-label="Ver foto {{ loop.index }}"><img src="{{ photo }}" alt=""></button>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <div class="photo-stage">
+          {% if vehicle.photos %}
+          <button type="button" class="photo-open" data-lightbox-open aria-label="Ampliar foto"><img src="{{ vehicle.photos[0] }}" alt="Fotografía de {{ vehicle.title }}" data-gallery-photo></button>
+          <span class="photo-hint"><span class="glyphicon glyphicon-zoom-in" aria-hidden="true"></span> Ampliar</span>
+          {% if vehicle.photos|length > 1 %}
+          <button type="button" class="gallery-arrow gallery-previous" data-gallery-step="-1" aria-label="Foto anterior"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span></button>
+          <button type="button" class="gallery-arrow gallery-next" data-gallery-step="1" aria-label="Foto siguiente"><span class="glyphicon glyphicon-chevron-right" aria-hidden="true"></span></button>
+          <span class="gallery-position" data-gallery-position>1 / {{ vehicle.photos|length }}</span>
+          {% endif %}
+          {% else %}
+          <div class="photo-empty"><span class="glyphicon glyphicon-camera" aria-hidden="true"></span> Sin fotos por ahora</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="auction-info">
+        <section class="detail-block">
+          <h2>Ficha técnica</h2>
+          <dl class="detail-specs">
+            {% for label, value in (
+              ("Número de lote", vehicle.lot_number), ("VIN", vehicle.vin),
+              ("Marca", vehicle.make), ("Modelo", vehicle.model), ("Año", vehicle.year),
+              ("Kilometraje", "{:,}".format(vehicle.mileage) ~ " " ~ (vehicle.mileage_unit or "mi")),
+              ("Tipo", vehicle.vehicle_type), ("Carrocería", vehicle.body_style),
+              ("Combustible", vehicle.fuel_type), ("Condición", vehicle.condition_status),
+              ("Estado del título", vehicle.title_status), ("Daño principal", vehicle.primary_damage),
+              ("Ubicación", vehicle.location),
+            ) if value %}
+            <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+            {% endfor %}
+          </dl>
+        </section>
+        {% if vehicle.damage_notes %}
+        <section class="detail-block"><h2>Detalle de daños</h2><p class="detail-text">{{ vehicle.damage_notes }}</p></section>
+        {% endif %}
+        {% if vehicle.description %}
+        <section class="detail-block"><h2>Descripción</h2><p class="detail-text">{{ vehicle.description }}</p></section>
         {% endif %}
       </div>
-      {% if vehicle.images %}
-      <div class="vehicle-gallery" aria-label="Galería de imágenes">
-        {% for image in vehicle.images %}
-        <button type="button" class="vehicle-gallery-thumb" data-gallery-image="{{ image.image_url }}">
-          <img src="{{ image.image_url }}" alt="Fotografía {{ loop.index }} de {{ vehicle.title }}">
-        </button>
-        {% endfor %}
-      </div>
-      {% endif %}
       <div class="auction-summary">
         <span class="eyebrow eyebrow-dark">{{ vehicle.year }} &middot; {{ vehicle.location }}</span>
         <h1>{{ vehicle.title }}</h1>
-        <p>{{ vehicle.make }} {{ vehicle.model }} &middot; {{ "{:,}".format(vehicle.mileage) }} {{ vehicle.mileage_unit or "mi" }}</p>
-        <dl class="vehicle-spec-list">
-          {% if vehicle.vin %}<div><dt>VIN</dt><dd>{{ vehicle.vin }}</dd></div>{% endif %}
-          {% if vehicle.lot_number %}<div><dt>Número de lote</dt><dd>{{ vehicle.lot_number }}</dd></div>{% endif %}
-          {% if vehicle.vehicle_type %}<div><dt>Tipo</dt><dd>{{ vehicle.vehicle_type }}</dd></div>{% endif %}
-          {% if vehicle.body_style %}<div><dt>Carrocería</dt><dd>{{ vehicle.body_style }}</dd></div>{% endif %}
-          {% if vehicle.condition_status %}<div><dt>Condición</dt><dd>{{ vehicle.condition_status }}</dd></div>{% endif %}
-          {% if vehicle.title_status %}<div><dt>Estado del título</dt><dd>{{ vehicle.title_status }}</dd></div>{% endif %}
-          {% if vehicle.primary_damage %}<div><dt>Daño principal</dt><dd>{{ vehicle.primary_damage }}</dd></div>{% endif %}
-        </dl>
-        {% if vehicle.damage_notes %}
-        <div class="damage-notes"><strong>Detalle de daños</strong><p>{{ vehicle.damage_notes }}</p></div>
-        {% endif %}
-        {% if vehicle.description %}<div class="auction-description">{{ vehicle.description }}</div>{% endif %}
+        {% set favorite_next = request.path %}
+        {% include "_favorite_button.html" %}
         <div class="auction-price">
           <span>{% if vehicle.status == "cerrada" and vehicle.bids %}Oferta ganadora{% elif vehicle.bids %}Oferta actual{% else %}Precio inicial{% endif %}</span>
           <strong>{{ vehicle.currency or "USD" }} ${{ "{:,.2f}".format(vehicle.current_bid) }}</strong>
           <small>Incremento mínimo: ${{ "{:,.2f}".format(vehicle.minimum_increment) }}</small>
           {% if vehicle.auction_ends_at %}
-          <small>Cierre: {{ vehicle.auction_ends_at.strftime("%Y-%m-%d %H:%M") }} UTC</small>
+          <small>Cierre: <time data-local-time datetime="{{ vehicle.auction_ends_at|utc_iso }}">{{ vehicle.auction_ends_at|local_time }}</time></small>
+          {% if auction_open %}<span class="countdown" data-countdown="{{ vehicle.auction_ends_at|utc_iso }}"></span>{% endif %}
           {% endif %}
         </div>
-        {% if auction_open and current_user %}
+        {% set is_admin = current_user and current_user.role == "admin" %}
+        {% if auction_open and is_admin %}
+        <p class="auction-closed">Como administrador no puedes ofertar ni comprar. <a href="{{ url_for('admin.edit_auction', vehicle_id=vehicle.id) }}">Editar esta subasta</a></p>
+        {% elif auction_open and current_user %}
         <form action="{{ url_for('auctions.place_bid', vehicle_id=vehicle.id) }}" method="post" class="bid-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label for="amount">Tu oferta mínima: ${{ "{:,.2f}".format(next_bid) }}</label>
@@ -62,14 +90,30 @@
         <a class="btn btn-search" href="{{ url_for('auth.login', next=request.path) }}">Inicia sesión para ofertar</a>
         {% elif not auction_open %}
         {% if vehicle.status == "programada" %}
-        <p class="auction-closed">Esta subasta abre el {{ vehicle.auction_starts_at.strftime("%Y-%m-%d %H:%M") }} UTC.</p>
+        <p class="auction-closed">Esta subasta abre el <time data-local-time datetime="{{ vehicle.auction_starts_at|utc_iso }}">{{ vehicle.auction_starts_at|local_time }}</time>.</p>
         {% elif vehicle.status == "cerrada" and current_user and vehicle.leading_bid and vehicle.leading_bid.bidder_id == current_user.id %}
         <p class="auction-closed"><strong>Ganaste esta subasta.</strong> El administrador coordinará contigo la compra.</p>
         {% else %}
         <p class="auction-closed">Esta subasta no está abierta para recibir ofertas.</p>
         {% endif %}
         {% endif %}
-        {% if current_user %}
+        {% if auction_open and vehicle.can_buy_now and not is_admin %}
+        <div class="buy-now">
+          <span>Cómpralo ahora</span>
+          <strong>{{ vehicle.currency or "USD" }} ${{ "{:,.2f}".format(vehicle.buy_now_price) }}</strong>
+          {% if current_user %}
+          <form action="{{ url_for('auctions.request_purchase', vehicle_id=vehicle.id) }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-default btn-block" type="submit">Solicitar compra</button>
+          </form>
+          {% else %}
+          <a class="btn btn-default btn-block" href="{{ url_for('auth.login', next=request.path) }}">Inicia sesión para comprar</a>
+          {% endif %}
+          <small>El administrador confirma la disponibilidad y coordina el pago contigo.</small>
+        </div>
+        {% endif %}
+        <p><a class="text-link" href="{{ url_for('auctions.fee_calculator', precio=vehicle.next_bid) }}">Calcular el costo total</a></p>
+        {% if is_admin %}{% elif current_user %}
         <form action="{{ url_for('auctions.contact_administrator', vehicle_id=vehicle.id) }}" method="post" class="contact-admin-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label for="contact-message">Hablar con el administrador</label>
@@ -89,10 +133,10 @@
       {% if vehicle.bids %}
       <div class="table-responsive">
         <table class="table">
-          <thead><tr><th>Oferta</th><th>Fecha (UTC)</th></tr></thead>
+          <thead><tr><th>Oferta</th><th>Fecha</th></tr></thead>
           <tbody>
             {% for bid in vehicle.bids %}
-            <tr><td><strong>${{ "{:,.2f}".format(bid.amount) }}</strong></td><td>{{ bid.created_at.strftime("%Y-%m-%d %H:%M") }}</td></tr>
+            <tr><td><strong>${{ "{:,.2f}".format(bid.amount) }}</strong></td><td>{{ bid.created_at|local_time }}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -103,4 +147,25 @@
     </section>
   </div>
 </section>
+{% if vehicle.photos %}
+<dialog class="lightbox" data-lightbox aria-label="Fotos de {{ vehicle.title }}">
+  <div class="lightbox-bar">
+    <strong>{{ vehicle.title }}</strong>
+    <span data-gallery-position>1 / {{ vehicle.photos|length }}</span>
+    <button type="button" data-lightbox-zoom="-1" aria-label="Alejar"><span class="glyphicon glyphicon-zoom-out" aria-hidden="true"></span></button>
+    <button type="button" data-lightbox-zoom="1" aria-label="Acercar"><span class="glyphicon glyphicon-zoom-in" aria-hidden="true"></span></button>
+    <button type="button" data-lightbox-close aria-label="Cerrar"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
+  </div>
+  <div class="lightbox-stage" data-lightbox-stage><img src="{{ vehicle.photos[0] }}" alt="Fotografía ampliada de {{ vehicle.title }}" data-lightbox-photo draggable="false"></div>
+  {% if vehicle.photos|length > 1 %}
+  <button type="button" class="gallery-arrow gallery-previous" data-gallery-step="-1" aria-label="Foto anterior"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span></button>
+  <button type="button" class="gallery-arrow gallery-next" data-gallery-step="1" aria-label="Foto siguiente"><span class="glyphicon glyphicon-chevron-right" aria-hidden="true"></span></button>
+  <div class="lightbox-thumbs">
+    {% for photo in vehicle.photos %}
+    <button type="button" class="photo-thumb{{ ' active' if loop.first }}" data-gallery-image="{{ photo }}" aria-label="Ver foto {{ loop.index }}"><img src="{{ photo }}" alt=""></button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</dialog>
+{% endif %}
 {% endblock %}

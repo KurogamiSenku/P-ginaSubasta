@@ -1,0 +1,8 @@
+{% set is_favorite = vehicle.id in favorite_ids() %}
+<form action="{{ url_for('auctions.toggle_favorite', vehicle_id=vehicle.id) }}" method="post" class="favorite-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ favorite_next }}">
+  <button type="submit" class="favorite-button{{ ' active' if is_favorite }}" aria-pressed="{{ 'true' if is_favorite else 'false' }}" aria-label="{{ 'Quitar de' if is_favorite else 'Guardar en' }} favoritos: {{ vehicle.title }}">
+    <span class="glyphicon glyphicon-heart{{ '' if is_favorite else '-empty' }}" aria-hidden="true"></span>
+  </button>
+</form>

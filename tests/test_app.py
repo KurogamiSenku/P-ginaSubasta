@@ -1,21 +1,26 @@
+import tempfile
 import unittest
 from io import BytesIO
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 
 from app import create_app
 from extensions import db
-from models import AdminSettings, Bid, ContactRequest, User, Vehicle, VehicleImage
+from models import AdminSettings, Bid, ContactRequest, Favorite, User, Vehicle, VehicleImage
 
 
 class MarketplaceRoleTests(unittest.TestCase):
     def setUp(self):
+        self.uploads = tempfile.TemporaryDirectory()
+        self.addCleanup(self.uploads.cleanup)
         self.app = create_app(
             {
                 "TESTING": True,
                 "WTF_CSRF_ENABLED": False,
                 "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
                 "SECRET_KEY": "test-secret",
+                "UPLOAD_FOLDER": self.uploads.name,
             }
         )
         self.app_context = self.app.app_context()
@@ -152,23 +157,12 @@ class MarketplaceRoleTests(unittest.TestCase):
         page = self.client.get("/").get_data(as_text=True)
 
         self.assertEqual(self.client.get("/").status_code, 200)
-        self.assertIn("Próximas Subastas de Autos Cerca de Ti", page)
-        self.assertIn("Oferta en Autos por Estilo de Carrocería", page)
-        self.assertIn("Oferta en Autos por Marca", page)
-        self.assertIn("Oferta por Tipo de Vehículo", page)
-        self.assertIn("Preguntas Frecuentes sobre la Compra de Autos de Subasta", page)
-        self.assertIn("Subastas de Autos de Salvamento", page)
-        self.assertIn("Subastas de Autos por Estado", page)
-        self.assertIn("Subastas de Vehículos por Ciudad", page)
-        self.assertIn("Modelos populares", page)
-        self.assertIn("Centro de Soporte", page)
-        self.assertIn(scheduled.location, page)
-        self.assertIn("auction-card-image", page)
-        self.assertIn(scheduled.image_url, page)
-        self.assertIn("auction-image-badge", page)
-        self.assertIn("auction-card-gallery", page)
-        self.assertIn("demo-gallery-2.jpg", page)
-        self.assertNotIn("No hay subastas programadas", page)
+        for text in (
+            "Cierran pronto", "Próximas subastas", "Busca por carrocería",
+            "Busca por marca", "Busca por tipo de vehículo", "Subastas por ciudad",
+            "¿Quieres vender tu vehículo?", scheduled.title, scheduled.image_url, active.title,
+        ):
+            self.assertIn(text, page)
 
     def test_inventory_filters_by_make_body_style_type_and_year(self):
         self.create_vehicle()
@@ -262,8 +256,8 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertIn("vehículos nuevos", result.output)
         self.assertGreaterEqual(Vehicle.query.count(), 19)
         settings = db.session.get(AdminSettings, 1)
-        self.assertEqual(settings.phone, "+57 300 123 4567")
-        self.assertEqual(settings.contact_email, "ventas@abetterdemo.test")
+        self.assertEqual(settings.phone, "+57 300 000 0000")
+        self.assertEqual(settings.contact_email, "ventas@example.com")
 
     def test_client_can_view_scheduled_but_not_draft_by_direct_id(self):
         now = datetime.now(timezone.utc)
@@ -435,7 +429,7 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertEqual(vehicle.current_bid, Decimal("3500"))
         self.assertEqual(Bid.query.count(), 0)
 
-    def test_client_can_bid_at_minimum_and_admin_can_bid(self):
+    def test_client_can_bid_at_minimum_but_admin_cannot_bid(self):
         vehicle = self.create_vehicle()
         client_user = self.create_user("client@example.com")
         self.login_as(client_user)
@@ -450,9 +444,14 @@ class MarketplaceRoleTests(unittest.TestCase):
         admin_bid = self.client.post(
             f"/vehiculos/{vehicle.id}/ofertas", data={"amount": "3650.00"}
         )
-        self.assertEqual(admin_bid.status_code, 302)
-        self.assertEqual(vehicle.current_bid, Decimal("3650.00"))
-        self.assertEqual(Bid.query.count(), 2)
+        self.assertEqual(admin_bid.status_code, 403)
+        self.assertEqual(
+            self.client.post(f"/vehiculos/{vehicle.id}/comprar").status_code, 403
+        )
+        page = self.client.get(f"/vehiculos/{vehicle.id}").get_data(as_text=True)
+        self.assertNotIn('name="amount"', page)
+        self.assertEqual(vehicle.current_bid, Decimal("3575.00"))
+        self.assertEqual(Bid.query.count(), 1)
 
     def test_admin_can_change_roles_but_last_admin_cannot_be_demoted(self):
         admin_user = self.create_user("admin@example.com", role="admin")
@@ -599,6 +598,142 @@ class MarketplaceRoleTests(unittest.TestCase):
         rejected = self.client.post(url, data=self.valid_auction_form(image_url="javascript:alert(1)"))
         self.assertEqual(rejected.status_code, 400)
 
+    def test_featured_filters_keep_only_matching_vehicles(self):
+        now = datetime.now(timezone.utc)
+        matching = self.create_vehicle(title="Coincide", ends_at=now + timedelta(hours=2))
+        matching.fuel_type = "Eléctrico"
+        matching.buy_now_price = Decimal("9000")
+        matching.year = 1990
+        other = self.create_vehicle(title="Descartado", ends_at=now + timedelta(days=5))
+        other.created_at = now - timedelta(days=30)
+        db.session.commit()
+        for query in ("new_arrivals=1", "closing_today=1", "buy_now=1", "classic=1", "fuel=Eléctrico"):
+            page = self.client.get(f"/vehiculos?{query}").get_data(as_text=True)
+            self.assertIn("<h3>Coincide", page, query)
+            self.assertNotIn("<h3>Descartado", page, query)
+
+    def test_sorting_keeps_active_filters(self):
+        self.create_vehicle()
+        page = self.client.get("/vehiculos?make=Honda&buy_now=1").get_data(as_text=True)
+        form = page.split('class="finder-sort"')[1].split("</form>")[0]
+        self.assertIn('name="make" value="Honda"', form)
+        self.assertIn('name="buy_now" value="1"', form)
+
+    def test_purchase_request_goes_to_admin_without_closing_the_auction(self):
+        vehicle = self.create_vehicle()
+        url = f"/vehiculos/{vehicle.id}/comprar"
+        self.assertIn("/iniciar-sesion", self.client.post(url).headers["Location"])
+        self.login_as(self.create_user("client@example.com"))
+        self.assertEqual(self.client.post(url).status_code, 409)
+        vehicle.buy_now_price = Decimal("8000")
+        db.session.commit()
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.client.post(url)
+        request = ContactRequest.query.one()
+        self.assertEqual((request.kind, request.vehicle_id), ("compra", vehicle.id))
+        self.assertEqual(vehicle.status, "activa")
+
+        self.client.post(f"/vehiculos/{vehicle.id}/ofertas", data={"amount": "8000"})
+        self.assertEqual(self.client.post(url).status_code, 409)
+
+    def test_buy_now_price_must_exceed_opening_bid(self):
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        for price in ("5000", "-1", "abc"):
+            response = self.client.post(
+                "/admin/subastas/nueva", data=self.valid_auction_form(buy_now_price=price)
+            )
+            self.assertEqual(response.status_code, 400)
+        self.client.post("/admin/subastas/nueva", data=self.valid_auction_form(buy_now_price="9000"))
+        self.assertEqual(Vehicle.query.one().buy_now_price, Decimal("9000"))
+
+    def test_favorites_are_private_and_can_be_toggled(self):
+        vehicle = self.create_vehicle()
+        draft = self.create_vehicle(status="borrador")
+        url = f"/vehiculos/{vehicle.id}/favorito"
+        self.login_as(self.create_user("one@example.com"))
+        saved = self.client.post(url, data={"next": "/vehiculos?make=Honda"})
+        self.assertEqual(saved.headers["Location"], "/vehiculos?make=Honda")
+        self.assertIn(vehicle.title, self.client.get("/cuenta").get_data(as_text=True))
+        self.assertEqual(self.client.post(f"/vehiculos/{draft.id}/favorito").status_code, 404)
+        self.login_as(self.create_user("two@example.com"))
+        self.assertNotIn(vehicle.title, self.client.get("/cuenta").get_data(as_text=True))
+        for unsafe in ("//evil.example", "/\\evil.example", "https://evil.example"):
+            location = self.client.post(url, data={"next": unsafe}).headers["Location"]
+            self.assertEqual(location, f"/vehiculos/{vehicle.id}")
+        self.assertEqual(Favorite.query.count(), 2)
+
+    def test_calculator_uses_admin_fees(self):
+        page = self.client.get("/calculadora?precio=1000").get_data(as_text=True)
+        self.assertIn("Aún no hemos publicado las tarifas", page)
+        db.session.add(AdminSettings(
+            id=1, display_name="Prueba", fee_percent=Decimal("7.5"), fee_fixed=Decimal("50")
+        ))
+        db.session.commit()
+        self.assertIn("$1,125.00", self.client.get("/calculadora?precio=1000").get_data(as_text=True))
+        for bad in ("abc", "-5", "NaN"):
+            self.assertEqual(self.client.get(f"/calculadora?precio={bad}").status_code, 200)
+
+    def test_site_name_is_configurable(self):
+        self.app.config["SITE_NAME"] = "Marca Nueva"
+        for path in ("/", "/vehiculos", "/ayuda", "/vender", "/calendario", "/registro"):
+            page = self.client.get(path).get_data(as_text=True)
+            self.assertIn("Marca Nueva", page)
+            self.assertNotIn("better bid", page.lower())
+
+    def test_editing_an_auction_does_not_move_its_dates(self):
+        ends_at = datetime(2030, 5, 10, 20, 30, tzinfo=timezone.utc)
+        vehicle = self.create_vehicle(status="borrador", ends_at=ends_at)
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        url = f"/admin/subastas/{vehicle.id}/editar"
+        page = self.client.get(url).get_data(as_text=True)
+        self.assertIn('value="2030-05-10T15:30"', page)
+        self.client.post(url, data=self.valid_auction_form(auction_ends_at="2030-05-10T15:30"))
+        db.session.refresh(vehicle)
+        self.assertEqual(vehicle.auction_ends_at.replace(tzinfo=timezone.utc), ends_at)
+
+    def test_upload_rejects_files_that_are_not_images(self):
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        data = self.valid_auction_form()
+        data["image_file"] = (BytesIO(b"<script>alert(1)</script>"), "foto.png")
+        response = self.client.post(
+            "/admin/subastas/nueva", data=data, content_type="multipart/form-data"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Vehicle.query.count(), 0)
+
+    def test_admin_can_remove_gallery_photos(self):
+        vehicle = self.create_vehicle(status="borrador")
+        for position in range(2):
+            db.session.add(VehicleImage(
+                vehicle=vehicle, position=position,
+                image_url=f"/static/uploads/vehicles/{position}.jpg",
+            ))
+        db.session.commit()
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        removed = vehicle.images[0].id
+        self.client.post(
+            f"/admin/subastas/{vehicle.id}/editar",
+            data=self.valid_auction_form(remove_images=str(removed)),
+        )
+        self.assertEqual([image.position for image in VehicleImage.query.all()], [1])
+
+    def test_seed_updates_demo_lots_without_touching_auctions_with_bids(self):
+        run = self.app.test_cli_runner().invoke
+        run(args=["seed-demo"])
+        vehicle = Vehicle.query.filter_by(lot_number="LOT-FD-002").one()
+        db.session.add(Bid(amount=Decimal("9900"), vehicle=vehicle, bidder=self.create_user("a@example.com")))
+        vehicle.current_bid = Decimal("9900")
+        db.session.commit()
+        total = Vehicle.query.count()
+        self.assertIn("0 vehículos nuevos", run(args=["seed-demo"]).output)
+        db.session.expire_all()
+        self.assertEqual(Vehicle.query.count(), total)
+        self.assertEqual(vehicle.current_bid, Decimal("9900"))
+        static = Path(self.app.static_folder).parent
+        for item in Vehicle.query.all():
+            for photo in item.photos:
+                self.assertTrue((static / photo.lstrip("/")).is_file(), photo)
+
     def test_state_menu_matches_state_codes(self):
         self.create_vehicle(title="Auto en Miami")
         self.assertIn("Auto en Miami", self.client.get("/vehiculos?state=Florida").get_data(as_text=True))
@@ -641,8 +776,8 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.login_as(self.create_user("admin@example.com", role="admin"))
         data = self.valid_auction_form()
         data["image_files"] = [
-            (BytesIO(b"first-image"), "first.jpg"),
-            (BytesIO(b"second-image"), "second.png"),
+            (BytesIO(b"\xff\xd8\xfffirst-image"), "first.jpg"),
+            (BytesIO(b"\x89PNG\r\n\x1a\nsecond-image"), "second.png"),
         ]
         response = self.client.post(
             "/admin/subastas/nueva",

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Administración | A Better Bid{% endblock %}
+{% block title %}Administración | {{ site_name }}{% endblock %}
 
 {% block content %}
 <section class="listing-page">
@@ -21,17 +21,17 @@
       <h2>Solicitudes de clientes <span class="history-count">{{ new_request_count }} nuevas</span></h2>
       {% if contact_requests %}
       <div class="table-responsive"><table class="table dashboard-table">
-        <thead><tr><th>Cliente</th><th>Motivo</th><th>Mensaje</th><th>Fecha (UTC)</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Cliente</th><th>Motivo</th><th>Mensaje</th><th>Fecha</th><th>Acciones</th></tr></thead>
         <tbody>
           {% for item in contact_requests %}
           <tr>
             <td>{{ item.name }}<br><a href="mailto:{{ item.email }}">{{ item.email }}</a>{% if item.phone %}<br>{{ item.phone }}{% endif %}</td>
             <td>
               {% if item.kind == "venta" %}<strong>Quiere vender</strong><br>{{ item.year }} {{ item.make }} {{ item.model }}<br>{{ item.location }}{% if item.mileage is not none %}<br>Kilometraje: {{ "{:,}".format(item.mileage) }}{% endif %}
-              {% else %}<strong>Consulta</strong><br>{{ item.vehicle.title if item.vehicle else "Vehículo eliminado" }}{% endif %}
+              {% else %}<strong>{{ "Quiere comprar" if item.kind == "compra" else "Consulta" }}</strong><br>{{ item.vehicle.title if item.vehicle else "Vehículo eliminado" }}{% endif %}
             </td>
             <td class="request-message">{{ item.message }}</td>
-            <td>{{ item.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+            <td>{{ item.created_at|local_time }}</td>
             <td>
               <form action="{{ url_for('admin.update_contact_request', request_id=item.id) }}" method="post" class="role-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -49,7 +49,7 @@
         </tbody>
       </table></div>
       {% else %}
-      <div class="empty-state"><p>Aún no hay solicitudes de venta ni consultas.</p></div>
+      <div class="empty-state"><p>Aún no hay solicitudes de venta, compra ni consultas.</p></div>
       {% endif %}
     </section>
 
@@ -57,7 +57,7 @@
       <h2>Subastas <span class="history-count">{{ vehicles|length }}</span></h2>
       {% if vehicles %}
       <div class="table-responsive"><table class="table dashboard-table">
-        <thead><tr><th>Vehículo</th><th>Estado</th><th>Oferta actual</th><th>Fechas (UTC)</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Vehículo</th><th>Estado</th><th>Oferta actual</th><th>Fechas</th><th>Acciones</th></tr></thead>
         <tbody>
           {% for vehicle in vehicles %}
           <tr>
@@ -68,8 +68,8 @@
               {% elif vehicle.status == "cerrada" %}<br><small>Sin ofertas</small>{% endif %}
             </td>
             <td>
-              {% if vehicle.auction_starts_at %}Abre {{ vehicle.auction_starts_at.strftime("%Y-%m-%d %H:%M") }}{% endif %}
-              {% if vehicle.auction_ends_at %}<br>Cierra {{ vehicle.auction_ends_at.strftime("%Y-%m-%d %H:%M") }}{% endif %}
+              {% if vehicle.auction_starts_at %}Abre {{ vehicle.auction_starts_at|local_time }}{% endif %}
+              {% if vehicle.auction_ends_at %}<br>Cierra {{ vehicle.auction_ends_at|local_time }}{% endif %}
             </td>
             <td>
               <div class="review-actions">

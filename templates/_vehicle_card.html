@@ -1,9 +1,9 @@
 <article class="vehicle-card">
   {% if vehicle.image_url %}
   <div class="vehicle-image">
-    <img class="vehicle-photo" src="{{ vehicle.image_url }}" alt="Fotografía de {{ vehicle.title }}">
+    <img class="vehicle-photo" src="{{ vehicle.image_url }}" alt="Fotografía de {{ vehicle.title }}" loading="lazy">
     <span class="vehicle-status">Subasta activa</span>
-    {% if vehicle.images|length > 1 %}<span class="vehicle-photo-count"><span class="glyphicon glyphicon-camera" aria-hidden="true"></span> {{ vehicle.images|length + 1 }}</span>{% endif %}
+    {% if vehicle.photos|length > 1 %}<span class="vehicle-photo-count"><span class="glyphicon glyphicon-camera" aria-hidden="true"></span> {{ vehicle.photos|length }}</span>{% endif %}
   </div>
   {% else %}
   <div class="vehicle-image vehicle-image-placeholder">
@@ -20,9 +20,13 @@
       <div><dt>Kilometraje</dt><dd>{{ "{:,}".format(vehicle.mileage) }} {{ vehicle.mileage_unit or "mi" }}</dd></div>
       <div><dt>Ubicación</dt><dd>{{ vehicle.location }}</dd></div>
     </dl>
+    <p class="countdown" data-countdown="{{ vehicle.auction_ends_at|utc_iso }}">Cierra {{ vehicle.auction_ends_at|local_time }}</p>
     <div class="vehicle-card-pricing">
       <div><span>{{ "Oferta actual" if vehicle.bids else "Precio inicial" }}</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.current_bid) }}</strong></div>
+      {% if vehicle.can_buy_now %}<div><span>Cómpralo ahora</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.buy_now_price) }}</strong></div>{% endif %}
     </div>
-    <span class="vehicle-card-button">Oferta ahora</span>
+    <span class="vehicle-card-button">{{ "Ver subasta" if current_user and current_user.role == "admin" else "Ofertar" }}</span>
   </a>
+  {% set favorite_next = request.full_path %}
+  {% include "_favorite_button.html" %}
 </article>

@@ -1,19 +1,40 @@
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required, role_required
 from extensions import db
-from models import Bid, ContactRequest, User, Vehicle
+from models import Bid, ContactRequest, Favorite, Vehicle
 from mail_service import get_admin_settings, send_mail
 
 auctions = Blueprint("auctions", __name__)
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+NEW_ARRIVAL_DAYS = 7
+CLASSIC_AGE_YEARS = 25
+# Sugerencias del formulario de administración; el menú y los filtros usan estos mismos valores.
+VEHICLE_OPTIONS = {
+    "fuel_type": ("Gasolina", "Diésel", "Híbrido", "Eléctrico", "Gas"),
+    "title_status": ("Limpio", "Salvamento", "Reparado", "Reconstruido"),
+    "condition_status": ("Operativo", "Reparable", "No operativo"),
+    "primary_damage": (
+        "Sin daños", "Frontal", "Trasero", "Lateral", "Granizo", "Inundación",
+        "Fuego", "Vandalismo", "Mecánico", "Sin confirmar",
+    ),
+    "body_style": (
+        "SUV", "Sedán", "Pickup", "Coupé", "Cabrio", "Roadster", "Hatchback",
+        "Miniván", "Vagón", "Cargo Van", "Limusina",
+    ),
+}
+
+DAMAGE_MENU = VEHICLE_OPTIONS["primary_damage"][1:-1]
 
 # Los vehículos guardan "Ciudad, CÓDIGO"; el menú muestra el nombre del estado.
 STATE_CODES = {
@@ -45,6 +66,11 @@ def as_utc(value):
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
+
+
+def to_local(value):
+    """Hora del negocio (SITE_TIMEZONE); la base de datos guarda instantes absolutos."""
+    return as_utc(value).astimezone(ZoneInfo(current_app.config["SITE_TIMEZONE"]))
 
 
 def sync_auction_states():
@@ -127,6 +153,11 @@ def find_vehicles(
     mileage_from=None,
     mileage_to=None,
     sort=None,
+    fuel_type=None,
+    new_arrivals=False,
+    closing_today=False,
+    buy_now=False,
+    classic=False,
 ):
     now = utc_now()
     query = Vehicle.query.filter(
@@ -212,6 +243,16 @@ def find_vehicles(
         query = query.filter(Vehicle.title_status.ilike(title_status))
     if condition_status:
         query = query.filter(Vehicle.condition_status.ilike(condition_status))
+    if fuel_type:
+        query = query.filter(Vehicle.fuel_type.ilike(fuel_type))
+    if new_arrivals:
+        query = query.filter(Vehicle.created_at >= now - timedelta(days=NEW_ARRIVAL_DAYS))
+    if closing_today:
+        query = query.filter(Vehicle.auction_ends_at <= now + timedelta(hours=24))
+    if buy_now:
+        query = query.filter(Vehicle.buy_now_price > Vehicle.current_bid)
+    if classic:
+        query = query.filter(Vehicle.year <= now.year - CLASSIC_AGE_YEARS)
     if mileage_from:
         try:
             query = query.filter(Vehicle.mileage >= int(mileage_from))
@@ -313,20 +354,6 @@ def index():
         {"name": location, "count": count} for location, count in location_rows
     ]
 
-    state_counts = []
-    for location, count in location_rows:
-        if "," not in location:
-            continue
-        state = location.rsplit(",", 1)[1].strip()
-        existing = next(
-            (item for item in state_counts if item["name"] == state),
-            None,
-        )
-        if existing:
-            existing["count"] += count
-        else:
-            state_counts.append({"name": state, "count": count})
-    state_counts.sort(key=lambda item: (-item["count"], item["name"]))
     make_logo_slugs = {
         "acura": "acura",
         "alfa romeo": "alfaromeo",
@@ -409,16 +436,6 @@ def index():
         for name in featured_makes
         if name.casefold() in make_logo_slugs
     ]
-    more_make_names = [
-        "Alfa Romeo", "Aston Martin", "Ferrari", "Fiat", "Genesis", "Jaguar",
-        "Lamborghini", "Lincoln", "Lotus", "Maserati", "McLaren Automotive",
-        "Mercury", "MINI", "Plymouth", "Pontiac", "Rolls Royce", "Saturn",
-        "Smart", "Suzuki",
-    ]
-    additional_makes = [
-        {"name": name, "count": make_counts.get(name.casefold(), 0)}
-        for name in more_make_names
-    ]
     raw_vehicle_types = counts_by(Vehicle.vehicle_type, 100)
     vehicle_types = []
     for category in VEHICLE_TYPE_CATEGORIES:
@@ -434,30 +451,69 @@ def index():
             "count": sum(item["count"] for item in matching_types),
         })
     popular_models = counts_by(Vehicle.model, 24)
+    listed = {item["name"].casefold() for item in makes}
+    makes += [
+        {"name": item["name"], "count": item["count"]}
+        for item in counts_by(Vehicle.make, 100)
+        if item["name"].casefold() not in listed
+    ]
+    makes.sort(key=lambda item: -item["count"])
     active_vehicle_count = Vehicle.query.filter(
         Vehicle.status == "activa",
         Vehicle.auction_starts_at <= now,
         Vehicle.auction_ends_at > now,
     ).count()
-    registered_user_count = User.query.count()
 
     return render_template(
         "index.html",
-        vehicles=find_vehicles(search, limit=6),
+        vehicles=find_vehicles(search, limit=7),
         search=search,
         upcoming_auctions=upcoming_auctions,
         body_styles=body_styles,
         makes=makes,
-        additional_makes=additional_makes,
         vehicle_types=vehicle_types,
         location_counts=location_counts,
-        state_counts=state_counts[:24],
         make_logo_slugs=make_logo_slugs,
         popular_models=popular_models,
         active_vehicle_count=active_vehicle_count,
-        upcoming_auction_count=len(upcoming_auctions),
-        registered_user_count=registered_user_count,
     )
+
+
+def catalog_facets():
+    """Cantidad de subastas abiertas por cada opción de los filtros."""
+    open_vehicles = find_vehicles("")
+    now = utc_now()
+
+    def count_values(field):
+        counts = {}
+        for vehicle in open_vehicles:
+            value = getattr(vehicle, field)
+            if value:
+                counts[value] = counts.get(value, 0) + 1
+        return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+    types = []
+    for category in VEHICLE_TYPE_CATEGORIES:
+        aliases = {alias.casefold() for alias in category["aliases"]}
+        count = sum((item.vehicle_type or "").casefold() in aliases for item in open_vehicles)
+        types.append((category["name"], count))
+    return {
+        "types": types,
+        "fuel": count_values("fuel_type"),
+        "damage": count_values("primary_damage"),
+        "title": count_values("title_status"),
+        "condition": count_values("condition_status"),
+        "new": sum(
+            as_utc(item.created_at) >= now - timedelta(days=NEW_ARRIVAL_DAYS)
+            for item in open_vehicles
+        ),
+        "today": sum(
+            as_utc(item.auction_ends_at) <= now + timedelta(hours=24)
+            for item in open_vehicles
+        ),
+        "buy_now": sum(item.can_buy_now for item in open_vehicles),
+        "classic": sum(item.year <= now.year - CLASSIC_AGE_YEARS for item in open_vehicles),
+    }
 
 
 @auctions.get("/vehiculos")
@@ -477,6 +533,20 @@ def vehicles():
     mileage_from = request.args.get("mileage_from", "").strip()
     mileage_to = request.args.get("mileage_to", "").strip()
     sort = request.args.get("sort", "").strip()
+    fuel_type = request.args.get("fuel", "").strip()
+    flags = {
+        name: request.args.get(name) == "1"
+        for name in ("new_arrivals", "closing_today", "buy_now", "classic")
+    }
+    selected_category = next(
+        (
+            item["name"]
+            for item in VEHICLE_TYPE_CATEGORIES
+            if vehicle_type.casefold()
+            in {item["name"].casefold(), *(alias.casefold() for alias in item["aliases"])}
+        ),
+        "",
+    )
     vehicles = find_vehicles(
         search,
         make=make or None,
@@ -493,6 +563,8 @@ def vehicles():
         mileage_from=mileage_from or None,
         mileage_to=mileage_to or None,
         sort=sort or None,
+        fuel_type=fuel_type or None,
+        **flags,
     )
     return render_template(
         "vehicles.html",
@@ -512,6 +584,11 @@ def vehicles():
         mileage_from=mileage_from,
         mileage_to=mileage_to,
         sort=sort,
+        fuel_type=fuel_type,
+        selected_category=selected_category,
+        facets=catalog_facets(),
+        has_filters=any(value for key, value in request.args.items() if key != "sort"),
+        **flags,
     )
 
 
@@ -542,6 +619,34 @@ def calendar():
 @auctions.get("/subastas-en-vivo")
 def live_auctions():
     return redirect(url_for("auctions.calendar"))
+
+
+@auctions.get("/ayuda")
+def help_center():
+    return render_template("help.html")
+
+
+@auctions.get("/calculadora")
+def fee_calculator():
+    settings = get_admin_settings()
+    raw_price = request.args.get("precio", "").strip()
+    price = fees = None
+    if raw_price:
+        try:
+            price = Decimal(raw_price)
+        except InvalidOperation:
+            price = None
+        if price is None or not price.is_finite() or not 0 < price < Decimal("10000000000"):
+            price = None
+            flash("Escribe un precio válido.", "error")
+    configured = settings.fee_percent is not None or settings.fee_fixed is not None
+    if price is not None and configured:
+        commission = (price * (settings.fee_percent or 0) / 100).quantize(Decimal("0.01"))
+        fixed = settings.fee_fixed or Decimal("0")
+        fees = {"commission": commission, "fixed": fixed, "total": price + commission + fixed}
+    return render_template(
+        "calculator.html", raw_price=raw_price, price=price, fees=fees, configured=configured
+    )
 
 
 @auctions.get("/informacion/<slug>")
@@ -613,6 +718,73 @@ def contact_administrator(vehicle_id):
         g.user.email,
     )
     flash("El administrador recibió tu consulta y te responderá por correo.", "success")
+    return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
+
+
+@auctions.post("/vehiculos/<int:vehicle_id>/comprar")
+@login_required
+@role_required("client")
+def request_purchase(vehicle_id):
+    vehicle = db.get_or_404(Vehicle, vehicle_id)
+    if not is_publicly_available(vehicle) or not vehicle.can_buy_now:
+        abort(409, description="Este vehículo ya no está disponible a precio fijo.")
+
+    already_requested = ContactRequest.query.filter(
+        ContactRequest.kind == "compra",
+        ContactRequest.user_id == g.user.id,
+        ContactRequest.vehicle_id == vehicle.id,
+        ContactRequest.status != "cerrada",
+    ).first()
+    if already_requested is None:
+        price = f"{vehicle.currency or 'USD'} ${vehicle.buy_now_price:,.2f}"
+        message = f"Quiere comprar a precio fijo por {price}."
+        db.session.add(
+            ContactRequest(
+                kind="compra",
+                name=g.user.name,
+                email=g.user.email,
+                message=message,
+                user_id=g.user.id,
+                vehicle_id=vehicle.id,
+            )
+        )
+        db.session.commit()
+        notify_administrator(
+            f"Solicitud de compra: {vehicle.title}",
+            f"{g.user.name} ({g.user.email})\n{message}\n\n"
+            f"Vehículo: {vehicle.title}, lote {vehicle.lot_number or 'sin número'}.",
+            g.user.email,
+        )
+    flash(
+        "El administrador recibió tu solicitud y te confirmará la compra. "
+        "La subasta sigue abierta hasta entonces.",
+        "success",
+    )
+    return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle.id))
+
+
+@auctions.post("/vehiculos/<int:vehicle_id>/favorito")
+@login_required
+def toggle_favorite(vehicle_id):
+    vehicle = db.get_or_404(Vehicle, vehicle_id)
+    favorite = Favorite.query.filter_by(user_id=g.user.id, vehicle_id=vehicle.id).first()
+    if favorite is not None:
+        db.session.delete(favorite)
+        message = "Vehículo quitado de tus favoritos."
+    else:
+        if not can_view_vehicle(vehicle):
+            abort(404)
+        db.session.add(Favorite(user_id=g.user.id, vehicle_id=vehicle.id))
+        message = "Vehículo guardado en tus favoritos."
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Doble clic: otra solicitud ya lo guardó.
+        db.session.rollback()
+    flash(message, "success")
+    destination = request.form.get("next", "")
+    if re.match(r"/(?![/\\])", destination):
+        return redirect(destination)
     return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
 
 
@@ -692,7 +864,7 @@ def create_vehicle_redirect():
 
 @auctions.post("/vehiculos/<int:vehicle_id>/ofertas")
 @login_required
-@role_required("client", "admin")
+@role_required("client")
 def place_bid(vehicle_id):
     vehicle = db.session.execute(
         select(Vehicle).where(Vehicle.id == vehicle_id).with_for_update()
@@ -731,4 +903,14 @@ def dashboard():
         .order_by(Bid.created_at.desc())
         .all()
     )
-    return render_template("account/dashboard.html", bids=my_bids)
+    favorites = (
+        Vehicle.query.join(Favorite, Favorite.vehicle_id == Vehicle.id)
+        .filter(Favorite.user_id == g.user.id)
+        .order_by(Favorite.id.desc())
+        .all()
+    )
+    return render_template(
+        "account/dashboard.html",
+        bids=my_bids,
+        favorites=[(vehicle, can_view_vehicle(vehicle)) for vehicle in favorites],
+    )

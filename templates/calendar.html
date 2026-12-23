@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Calendario de subastas | A Better Bid{% endblock %}
+{% block title %}Calendario de subastas | {{ site_name }}{% endblock %}
 
 {% macro auction_table(vehicles, date_label, date_field) %}
 <div class="table-responsive"><table class="table dashboard-table">
@@ -10,7 +10,7 @@
     <tr>
       <td>{{ vehicle.title }}</td>
       <td>{{ vehicle.location }}</td>
-      <td>{{ vehicle[date_field].strftime("%Y-%m-%d %H:%M") }}</td>
+      <td>{{ vehicle[date_field]|local_time }}</td>
       <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">Ver subasta</a></td>
     </tr>
     {% endfor %}
@@ -27,12 +27,12 @@
     </div>
     <section class="dashboard-section">
       <h2>Abiertas ahora</h2>
-      {% if open_auctions %}{{ auction_table(open_auctions, "Cierra (UTC)", "auction_ends_at") }}
+      {% if open_auctions %}{{ auction_table(open_auctions, "Cierra", "auction_ends_at") }}
       {% else %}<div class="empty-state"><p>No hay subastas abiertas en este momento.</p></div>{% endif %}
     </section>
     <section class="dashboard-section">
       <h2>Próximas</h2>
-      {% if upcoming_auctions %}{{ auction_table(upcoming_auctions, "Abre (UTC)", "auction_starts_at") }}
+      {% if upcoming_auctions %}{{ auction_table(upcoming_auctions, "Abre", "auction_starts_at") }}
       {% else %}<div class="empty-state"><p>No hay próximas subastas programadas.</p></div>{% endif %}
     </section>
   </div>

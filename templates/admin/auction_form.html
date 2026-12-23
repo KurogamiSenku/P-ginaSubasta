@@ -8,7 +8,7 @@
     <div class="account-panel account-panel-wide">
       <span class="eyebrow eyebrow-dark">GESTIÓN ADMINISTRATIVA</span>
       <h1>{{ "Editar subasta" if vehicle else "Crear subasta" }}</h1>
-      <p>Las fechas se interpretan en UTC. Las subastas nuevas se guardan como borrador; al programarlas, abren y cierran solas según estas fechas.</p>
+      <p>Escribe las fechas en hora de {{ timezone_label }}. Las subastas nuevas se guardan como borrador; al programarlas, abren y cierran solas según estas fechas.</p>
       <form method="post" enctype="multipart/form-data" class="account-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row">
@@ -18,25 +18,38 @@
           <div class="form-group col-sm-6"><label for="model">Modelo</label><input class="form-control" id="model" name="model" maxlength="100" value="{{ values.model }}" required></div>
           <div class="form-group col-sm-6"><label for="vin">VIN (opcional)</label><input class="form-control" id="vin" name="vin" maxlength="17" value="{{ values.vin }}"></div>
           <div class="form-group col-sm-6"><label for="lot_number">Número de lote</label><input class="form-control" id="lot_number" name="lot_number" maxlength="64" value="{{ values.lot_number }}"></div>
-          <div class="form-group col-sm-6"><label for="vehicle_type">Tipo de vehículo</label><input class="form-control" id="vehicle_type" name="vehicle_type" maxlength="40" value="{{ values.vehicle_type }}"></div>
-          <div class="form-group col-sm-6"><label for="body_style">Carrocería</label><input class="form-control" id="body_style" name="body_style" maxlength="40" value="{{ values.body_style }}"></div>
+          <div class="form-group col-sm-6"><label for="vehicle_type">Tipo de vehículo</label><input class="form-control" id="vehicle_type" name="vehicle_type" list="vehicle_type_options" maxlength="40" value="{{ values.vehicle_type }}"></div>
+          <div class="form-group col-sm-6"><label for="body_style">Carrocería</label><input class="form-control" id="body_style" name="body_style" list="body_style_options" maxlength="40" value="{{ values.body_style }}"></div>
           <div class="form-group col-sm-6"><label for="mileage">Kilometraje</label><input class="form-control" id="mileage" name="mileage" type="number" min="0" value="{{ values.mileage }}" required></div>
           <div class="form-group col-sm-6"><label for="mileage_unit">Unidad</label><select class="form-control" id="mileage_unit" name="mileage_unit"><option value="">Sin definir</option><option value="km" {% if values.mileage_unit == "km" %}selected{% endif %}>Kilómetros</option><option value="mi" {% if values.mileage_unit == "mi" %}selected{% endif %}>Millas</option></select></div>
           <div class="form-group col-sm-6"><label for="location">Ubicación</label><input class="form-control" id="location" name="location" maxlength="120" value="{{ values.location }}" required></div>
-          <div class="form-group col-sm-6"><label for="condition_status">Condición</label><input class="form-control" id="condition_status" name="condition_status" maxlength="30" value="{{ values.condition_status }}"></div>
-          <div class="form-group col-sm-6"><label for="title_status">Estado del título</label><input class="form-control" id="title_status" name="title_status" maxlength="30" value="{{ values.title_status }}"></div>
-          <div class="form-group col-sm-6"><label for="primary_damage">Daño principal</label><input class="form-control" id="primary_damage" name="primary_damage" maxlength="60" value="{{ values.primary_damage }}"></div>
+          <div class="form-group col-sm-6"><label for="condition_status">Condición</label><input class="form-control" id="condition_status" name="condition_status" list="condition_status_options" maxlength="30" value="{{ values.condition_status }}"></div>
+          <div class="form-group col-sm-6"><label for="title_status">Estado del título</label><input class="form-control" id="title_status" name="title_status" list="title_status_options" maxlength="30" value="{{ values.title_status }}"></div>
+          <div class="form-group col-sm-6"><label for="primary_damage">Daño principal</label><input class="form-control" id="primary_damage" name="primary_damage" list="primary_damage_options" maxlength="60" value="{{ values.primary_damage }}"></div>
+          <div class="form-group col-sm-6"><label for="fuel_type">Combustible</label><input class="form-control" id="fuel_type" name="fuel_type" list="fuel_type_options" maxlength="30" value="{{ values.fuel_type }}"></div>
+          <div class="form-group col-sm-6"><label for="buy_now_price">Precio de Cómpralo ahora (opcional)</label><input class="form-control" id="buy_now_price" name="buy_now_price" type="number" min="0.01" step="0.01" value="{{ values.buy_now_price }}"></div>
           <div class="form-group col-xs-12"><label for="damage_notes">Detalle de daños</label><textarea class="form-control" id="damage_notes" name="damage_notes" rows="3" maxlength="5000">{{ values.damage_notes }}</textarea></div>
           <div class="form-group col-sm-6"><label for="opening_bid">Oferta inicial</label><input class="form-control" id="opening_bid" name="opening_bid" type="number" min="0" step="0.01" value="{{ values.opening_bid }}" required></div>
           <div class="form-group col-sm-6"><label for="minimum_increment">Incremento mínimo</label><input class="form-control" id="minimum_increment" name="minimum_increment" type="number" min="0.01" step="0.01" value="{{ values.minimum_increment }}" required></div>
           <div class="form-group col-sm-6"><label for="currency">Moneda (código ISO)</label><input class="form-control" id="currency" name="currency" maxlength="3" pattern="[A-Za-z]{3}" value="{{ values.currency }}" placeholder="USD"></div>
-          <div class="form-group col-sm-6"><label for="auction_starts_at">Fecha y hora de apertura (UTC)</label><input class="form-control" id="auction_starts_at" name="auction_starts_at" type="datetime-local" value="{{ values.auction_starts_at }}"></div>
-          <div class="form-group col-sm-6"><label for="auction_ends_at">Fecha y hora de cierre (UTC)</label><input class="form-control" id="auction_ends_at" name="auction_ends_at" type="datetime-local" value="{{ values.auction_ends_at }}"></div>
+          <div class="form-group col-sm-6"><label for="auction_starts_at">Fecha y hora de apertura</label><input class="form-control" id="auction_starts_at" name="auction_starts_at" type="datetime-local" value="{{ values.auction_starts_at }}"></div>
+          <div class="form-group col-sm-6"><label for="auction_ends_at">Fecha y hora de cierre</label><input class="form-control" id="auction_ends_at" name="auction_ends_at" type="datetime-local" value="{{ values.auction_ends_at }}"></div>
           <div class="form-group col-xs-12"><label for="image_url">URL de imagen</label><input class="form-control" id="image_url" name="image_url" type="text" value="{{ values.image_url }}"></div>
           <div class="form-group col-xs-12"><label for="image_file">O cargar imagen desde este equipo</label><input class="form-control" id="image_file" name="image_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small class="help-block">JPG, PNG, WEBP o GIF; máximo 5 MB. Si cargas un archivo, reemplaza la URL.</small></div>
+          {% if vehicle and vehicle.images %}
+          <fieldset class="form-group col-xs-12 gallery-editor">
+            <legend>Fotos de la galería: marca las que quieras quitar</legend>
+            {% for image in vehicle.images %}
+            <label><img src="{{ image.image_url }}" alt="Foto {{ loop.index }} de la galería"><span><input type="checkbox" name="remove_images" value="{{ image.id }}"> Quitar</span></label>
+            {% endfor %}
+          </fieldset>
+          {% endif %}
           <div class="form-group col-xs-12"><label for="image_files">Galería de imágenes</label><input class="form-control" id="image_files" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><small class="help-block">Puedes seleccionar varias imágenes (5 MB cada una, 40 MB en total). También puedes mantener la imagen principal anterior.</small></div>
           <div class="form-group col-xs-12"><label for="description">Descripción</label><textarea class="form-control" id="description" name="description" rows="5" maxlength="10000">{{ values.description }}</textarea></div>
         </div>
+        {% for field, field_options in options.items() %}
+        <datalist id="{{ field }}_options">{% for option in field_options %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+        {% endfor %}
         <button class="btn btn-search" type="submit">{{ "Guardar cambios" if vehicle else "Crear borrador" }}</button>
         <a class="text-link form-cancel" href="{{ url_for('admin.dashboard') }}">Cancelar</a>
       </form>

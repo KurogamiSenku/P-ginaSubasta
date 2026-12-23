@@ -12,7 +12,7 @@ def get_admin_settings():
     if settings is None:
         settings = AdminSettings(
             id=1,
-            display_name="A Better Bid",
+            display_name=current_app.config["SITE_NAME"],
             contact_email=current_app.config.get("MAIL_FROM"),
         )
     return settings
