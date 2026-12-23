@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} | A Better Bid{% endblock %}
+
+{% block content %}
+<section class="listing-page">
+  <div class="container">
+    <article class="account-panel account-panel-wide">
+      <span class="eyebrow eyebrow-dark">INFORMACIÓN LEGAL</span>
+      <h1>{{ page_title }}</h1>
+      <p>{{ page_content }}</p>
+    </article>
+  </div>
+</section>
+{% endblock %}

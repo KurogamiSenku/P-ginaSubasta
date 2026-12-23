@@ -1,116 +1,639 @@
 {% extends "base.html" %}
 
+{% block title %}Subastas de Carros en Línea | A Better Bid{% endblock %}
+
 {% block content %}
-<section class="hero">
-  <div class="hero-overlay"></div>
-  <div class="container hero-content">
-    <div class="hero-copy">
-      <div class="hero-categories">
-        <a href="{{ url_for('auctions.vehicles') }}">Carros</a>
-        <a href="{{ url_for('auctions.vehicles') }}?q=camion">Camiones</a>
-        <a href="{{ url_for('auctions.vehicles') }}?q=moto">Motos</a>
-        <a href="{{ url_for('auctions.vehicles') }}?q=barco">Barcos</a>
-      </div>
-      <h1>Subastas de Carros en Línea</h1>
-      <p>Más de 300,000 autos reparables, destrozados y de salvamento a la venta. Subastas semanales en vivo abiertas al público.</p>
-      <div class="hero-actions">
-        <a class="hero-primary" href="{{ url_for('auctions.live_auctions') }}">Subastas en vivo</a>
-        <a class="hero-secondary" href="#como-funciona">Cómo funciona</a>
-      </div>
-    </div>
-    <div class="hero-finder">
-      <div class="finder-heading">
-        <strong>Buscador de autos de subasta</strong>
-        <a href="{{ url_for('auctions.vehicles') }}">Búsqueda Avanzada</a>
-      </div>
-      <form class="finder-form" action="{{ url_for('auctions.vehicles') }}" method="get">
-        <select name="type" aria-label="Tipo de vehículo">
-          <option value="">Todos los tipos</option>
-          <option value="carros">Carros</option>
-          <option value="camion">Tracto camiones</option>
-          <option value="moto">Motos</option>
-          <option value="barco">Barcos</option>
-        </select>
-        <select name="make" aria-label="Marca">
-          <option value="">Todas las marcas</option>
-          <option>Ford</option><option>Toyota</option><option>Honda</option><option>BMW</option><option>Chevrolet</option>
-        </select>
-        <select name="model" aria-label="Modelo">
-          <option value="">Todos los modelos</option>
-        </select>
-        <div class="finder-years">
-          <select name="year_from" aria-label="Año desde"><option>Desde 1900</option></select>
-          <select name="year_to" aria-label="Año hasta"><option>Hasta 2026</option></select>
+
+<!-- BANNER PRINCIPAL -->
+<section class="home-hero">
+
+    <div class="home-hero-overlay"></div>
+
+    <div class="container home-hero-inner">
+
+        <div class="home-hero-text">
+
+            <h1>Subastas de Carros en Línea</h1>
+
+            <p>
+                Más de 300,000 autos reparables, destrozados
+                y de salvamento a la venta.
+                Más de 150 subastas semanales en vivo
+                abiertas al público.
+            </p>
+
+            <a class="home-hero-link"
+               href="{{ url_for('auctions.live_auctions') }}">
+                Explorar subastas
+                <span aria-hidden="true">→</span>
+            </a>
+
         </div>
-        <button type="submit">Buscar</button>
-      </form>
+
+        <div class="home-search-panel">
+
+            <div class="home-search-heading">
+                <strong>Buscador de autos de subasta</strong>
+
+                <a href="{{ url_for('auctions.vehicles') }}">
+                    Búsqueda avanzada
+                </a>
+            </div>
+
+            <form action="{{ url_for('auctions.vehicles') }}"
+                  method="get"
+                  class="home-search-form">
+
+                <select name="type" aria-label="Tipo de vehículo">
+                    <option value="">Todos los tipos</option>
+                    <option value="Automóvil">Carros</option>
+                    <option value="Tracto camión">Camiones</option>
+                    <option value="Motocicleta">Motos</option>
+                    <option value="Barco">Barcos</option>
+                </select>
+
+                <select name="make" aria-label="Marca">
+                    <option value="">Todas las marcas</option>
+
+                    {% for item in makes %}
+                    <option value="{{ item.name }}">
+                        {{ item.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <select name="year_from" aria-label="Año desde">
+                    <option value="">Desde 1900</option>
+
+                    {% for year in range(current_year, 1899, -1) %}
+                    <option value="{{ year }}">{{ year }}</option>
+                    {% endfor %}
+                </select>
+
+                <select name="year_to" aria-label="Año hasta">
+                    <option value="">Hasta {{ current_year }}</option>
+
+                    {% for year in range(current_year, 1899, -1) %}
+                    <option value="{{ year }}">{{ year }}</option>
+                    {% endfor %}
+                </select>
+
+                <button type="submit">
+                    <span class="glyphicon glyphicon-search"
+                          aria-hidden="true"></span>
+                    Buscar
+                </button>
+
+            </form>
+
+        </div>
+
     </div>
-  </div>
+
 </section>
 
-<section class="benefits-strip" aria-label="Ventajas">
-  <div class="container benefits-inner">
-    <div><span class="benefit-icon glyphicon glyphicon-search" aria-hidden="true"></span><span><strong>Explora a tu manera</strong><small>Busca entre distintas categorías</small></span></div>
-    <div><span class="benefit-icon glyphicon glyphicon-globe" aria-hidden="true"></span><span><strong>Subastas en línea</strong><small>Participa desde donde estés</small></span></div>
-    <div><span class="benefit-icon glyphicon glyphicon-info-sign" aria-hidden="true"></span><span><strong>Información clara</strong><small>Revisa cada vehículo antes de ofertar</small></span></div>
-  </div>
+<!-- PRÓXIMAS SUBASTAS -->
+<section class="home-section" id="proximas-subastas">
+
+    <div class="container">
+
+        <div class="home-section-heading">
+
+            <h2>Próximas Subastas de Autos Cerca de Ti</h2>
+
+            <a href="{{ url_for('auctions.live_auctions') }}">
+                Ver todas las próximas subastas →
+            </a>
+
+        </div>
+
+        {% if upcoming_auctions %}
+
+        <div class="home-auctions-grid">
+
+            {% for vehicle in upcoming_auctions %}
+
+            <article class="home-auction-card auction-card">
+
+                <div class="home-auction-photo auction-card-image auction-card-gallery">
+
+                    {% if vehicle.image_url %}
+                    <img
+                        src="{{ vehicle.image_url }}"
+                        alt="Fotografía de {{ vehicle.make }} {{ vehicle.model }}"
+                        loading="lazy">
+                    {% else %}
+                    <div class="home-image-placeholder">
+                        <span class="glyphicon glyphicon-camera"
+                              aria-hidden="true"></span>
+                    </div>
+                    {% endif %}
+
+                    <span class="home-auction-badge auction-image-badge">
+                        Subasta virtual
+                    </span>
+
+                    {% if vehicle.images %}
+                    <div class="auction-card-gallery" hidden>
+                        {% for image in vehicle.images %}
+                        <span>{{ image.image_url }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                </div>
+
+                <div class="home-auction-content">
+
+                    <h3>
+                        {{ vehicle.location }}
+                    </h3>
+
+                    <p class="home-auction-name">
+                        {{ vehicle.year }}
+                        {{ vehicle.make }}
+                        {{ vehicle.model }}
+                    </p>
+
+                    {% if vehicle.auction_starts_at %}
+
+                    <div class="home-auction-date">
+
+                        <span class="glyphicon glyphicon-time"
+                              aria-hidden="true"></span>
+
+                        <time datetime="{{ vehicle.auction_starts_at.isoformat() }}">
+                            {{ vehicle.auction_starts_at.strftime("%d/%m/%Y %H:%M") }}
+                        </time>
+
+                    </div>
+
+                    {% endif %}
+
+                    <a class="home-auction-button"
+                       href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">
+                        Ver vehículo
+                    </a>
+
+                </div>
+
+            </article>
+
+            {% endfor %}
+
+        </div>
+
+        {% else %}
+
+        <div class="home-empty">
+
+            <span class="glyphicon glyphicon-calendar"
+                  aria-hidden="true"></span>
+
+            <h3>No hay próximas subastas programadas</h3>
+
+            <p>
+                Explora los vehículos disponibles mientras
+                se anuncian nuevas subastas.
+            </p>
+
+            <a class="home-button"
+               href="{{ url_for('auctions.vehicles') }}">
+                Ver vehículos
+            </a>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
 </section>
 
-<section class="inventory-section" id="inventario">
-  <div class="container">
-    <div class="section-heading">
-      <div>
-        <span class="eyebrow eyebrow-dark">ENCUENTRA TU PRÓXIMA OPORTUNIDAD</span>
-        <h2>Vehículos destacados</h2>
-        <p>Descubre vehículos disponibles y encuentra el que se ajusta a tus planes.</p>
-      </div>
-      <a class="text-link" href="{{ url_for('auctions.vehicles') }}">Ver todos los vehículos <span aria-hidden="true">&rarr;</span></a>
+<!-- VEHÍCULOS DESTACADOS -->
+<section class="home-section home-section-gray" id="inventario">
+
+    <div class="container">
+
+        <div class="home-section-heading">
+
+            <h2>Autos Reparables en Venta</h2>
+
+            <a href="{{ url_for('auctions.vehicles') }}">
+                Ver todos los vehículos →
+            </a>
+
+        </div>
+
+        {% if vehicles %}
+
+        <div class="home-vehicles-grid">
+
+            {% for vehicle in vehicles %}
+
+            <article class="home-vehicle-card">
+
+                <a class="home-vehicle-image"
+                   href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">
+
+                    {% if vehicle.image_url %}
+
+                    <img
+                        src="{{ vehicle.image_url }}"
+                        alt="{{ vehicle.title }}"
+                        loading="lazy">
+
+                    {% else %}
+
+                    <div class="home-image-placeholder">
+                        <span class="glyphicon glyphicon-camera"
+                              aria-hidden="true"></span>
+                    </div>
+
+                    {% endif %}
+
+                </a>
+
+                <div class="home-vehicle-content">
+
+                    <a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">
+                        <h3>{{ vehicle.title }}</h3>
+                    </a>
+
+                    <p>{{ vehicle.location }}</p>
+
+                    <span>Oferta actual</span>
+
+                    <strong>
+                        {{ vehicle.currency or 'USD' }}
+                        ${{ "{:,.0f}".format(vehicle.current_bid or 0) }}
+                    </strong>
+
+                </div>
+
+            </article>
+
+            {% endfor %}
+
+        </div>
+
+        {% else %}
+
+        <div class="home-empty">
+            <h3>Próximamente, nuevos vehículos</h3>
+            <p>El inventario aparecerá cuando haya vehículos disponibles.</p>
+        </div>
+
+        {% endif %}
+
     </div>
-    {% if vehicles %}
-    <div class="row vehicle-grid">
-      {% for vehicle in vehicles %}
-      <div class="col-sm-6 col-lg-4 vehicle-column">{% include "_vehicle_card.html" %}</div>
-      {% endfor %}
-    </div>
-    {% else %}
-    <div class="empty-state">
-      <span class="glyphicon glyphicon-road" aria-hidden="true"></span>
-      <h3>{% if search %}No encontramos vehículos para "{{ search }}"{% else %}Próximamente, nuevas subastas{% endif %}</h3>
-      <p>{% if search %}Prueba con otra marca, modelo o ubicación.{% else %}Estamos preparando el inventario. Vuelve pronto para explorar los vehículos disponibles.{% endif %}</p>
-      {% if search %}<a class="text-link" href="{{ url_for('auctions.index') }}">Ver todos los vehículos <span aria-hidden="true">&rarr;</span></a>{% endif %}
-    </div>
-    {% endif %}
-  </div>
+
 </section>
 
-<section class="how-section" id="como-funciona">
-  <div class="container">
-    <div class="how-heading">
-      <span class="eyebrow">EMPIEZA EN UNOS PASOS</span>
-      <h2>Una forma más sencilla de encontrar tu próximo carro</h2>
-      <p>Explora con calma. Cuando encuentres el indicado, prepárate para ofertar.</p>
+<!-- CARROCERÍAS -->
+<section class="home-section" id="explorar">
+
+    <div class="container">
+
+        <div class="home-section-heading">
+
+            <h2>Por estilo de carrocería</h2>
+
+            <a href="{{ url_for('auctions.vehicles') }}">
+                Ver todas las carrocerías →
+            </a>
+
+        </div>
+
+        <div class="home-categories-grid">
+
+            {% for item in body_styles %}
+
+            <a class="home-category"
+               href="{{ url_for('auctions.vehicles', body_style=item.name) }}">
+
+                <div class="home-category-icon body-style-icon">
+                    {% set category_images = {
+                        'SUV': 'suv.webp',
+                        'Sedán': 'sedan.webp',
+                        'Pickup': 'suv.webp',
+                        'Coupé': 'sports.webp',
+                        'Cabrio': 'sports.webp',
+                        'Roadster': 'sports.webp',
+                        'Hatchback': 'sedan.webp',
+                        'Miniván': 'minivan.webp',
+                        'Vagón': 'van.webp',
+                        'Cargo Van': 'van.webp',
+                        'Limusina': 'limousine.webp'
+                    } %}
+                    <img src="{{ url_for('static', filename='images/vehicle-types/' ~ category_images.get(item.name, 'sedan.webp')) }}"
+                         alt="{{ item.name }}"
+                         loading="lazy">
+
+                </div>
+
+                <strong>{{ item.name }}</strong>
+
+                <span>{{ item.count }}</span>
+
+            </a>
+
+            {% endfor %}
+
+        </div>
+
     </div>
-    <div class="row how-steps">
-      <div class="col-sm-4">
-        <div class="step-number">01</div><h3>Explora</h3>
-        <p>Busca vehículos por marca, modelo o ubicación.</p>
-      </div>
-      <div class="col-sm-4">
-        <div class="step-number">02</div><h3>Revisa</h3>
-        <p>Conoce los detalles disponibles antes de participar.</p>
-      </div>
-      <div class="col-sm-4">
-        <div class="step-number">03</div><h3>Oferta</h3>
-        <p>Participa en línea en las subastas disponibles.</p>
-      </div>
-    </div>
-  </div>
+
 </section>
 
-<section class="bottom-cta">
-  <div class="container bottom-cta-inner">
-    <div><span class="eyebrow">UNA NUEVA BÚSQUEDA EMPIEZA AQUÍ</span><h2>¿Listo para encontrarlo?</h2></div>
-    <a class="btn btn-search" href="{{ url_for('auctions.vehicles') }}">Explorar vehículos <span aria-hidden="true">&rarr;</span></a>
-  </div>
+<!-- MARCAS -->
+<section class="home-section home-section-gray">
+
+    <div class="container">
+
+        <div class="home-section-heading">
+
+            <h2>Por marca</h2>
+
+            <a href="{{ url_for('auctions.vehicles') }}">
+                Ver todas las marcas →
+            </a>
+
+        </div>
+
+        <div class="home-brands-grid">
+
+            {% for item in makes %}
+
+            <a class="home-brand"
+               href="{{ url_for('auctions.vehicles', make=item.name) }}">
+
+                <div class="home-brand-logo make-logo">
+
+                    {% set logo_slug = make_logo_slugs.get(item.name.lower()) %}
+
+                    {% if logo_slug %}
+
+                    <img src="https://cdn.simpleicons.org/{{ logo_slug }}/223957"
+                         alt=""
+                         loading="lazy"
+                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+
+                    <span hidden>{{ item.name[:2]|upper }}</span>
+
+                    {% else %}
+
+                    <span>{{ item.name[:2]|upper }}</span>
+
+                    {% endif %}
+
+                </div>
+
+                <strong>{{ item.name }}</strong>
+
+                <span>{{ item.count }}</span>
+
+            </a>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
 </section>
+
+<!-- TIPOS DE VEHÍCULOS -->
+<section class="home-section">
+
+    <div class="container">
+
+        <div class="home-section-heading">
+
+            <h2>Por tipo de vehículo</h2>
+
+            <a href="{{ url_for('auctions.vehicles') }}">
+                Ver todos los tipos →
+            </a>
+
+        </div>
+
+        <div class="home-types-grid">
+
+            {% for item in vehicle_types %}
+
+            <a class="home-type"
+               href="{{ url_for('auctions.vehicles', type=item.name) }}">
+
+                <div class="home-type-icon">
+                    <span class="glyphicon glyphicon-road"
+                          aria-hidden="true"></span>
+                </div>
+
+                <strong>{{ item.name }}</strong>
+                <span>{{ item.count }}</span>
+
+            </a>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</section>
+
+<!-- CÓMO FUNCIONA -->
+<section class="home-section home-section-gray"
+         id="como-funciona">
+
+    <div class="container">
+
+        <div class="home-section-heading home-heading-centered">
+            <h2>Cómo Participar en las Subastas</h2>
+        </div>
+
+        <div class="home-steps-grid">
+
+            <div class="home-step">
+                <span class="glyphicon glyphicon-search"
+                      aria-hidden="true"></span>
+                <h3>1. Explora</h3>
+                <p>
+                    Busca vehículos disponibles por marca,
+                    modelo, año o ubicación.
+                </p>
+            </div>
+
+            <div class="home-step">
+                <span class="glyphicon glyphicon-list-alt"
+                      aria-hidden="true"></span>
+                <h3>2. Revisa</h3>
+                <p>
+                    Consulta las fotografías, características
+                    e información de cada vehículo.
+                </p>
+            </div>
+
+            <div class="home-step">
+                <span class="glyphicon glyphicon-ok-circle"
+                      aria-hidden="true"></span>
+                <h3>3. Participa</h3>
+                <p>
+                    Regístrate y realiza ofertas en las
+                    subastas disponibles.
+                </p>
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+<!-- PREGUNTAS FRECUENTES -->
+<section class="home-section"
+         id="preguntas-frecuentes">
+
+    <div class="container">
+
+        <div class="home-section-heading home-heading-centered">
+            <h2>
+                Preguntas frecuentes sobre subastas
+            </h2>
+        </div>
+
+        <div class="home-faq">
+
+            <details>
+                <summary>¿Cómo funcionan las subastas?</summary>
+                <p>
+                    Puedes explorar los vehículos publicados,
+                    consultar sus características y participar
+                    en las subastas habilitadas.
+                </p>
+            </details>
+
+            <details>
+                <summary>¿Necesito registrarme?</summary>
+                <p>
+                    Puedes consultar el inventario sin registrarte.
+                    Para realizar ofertas necesitas una cuenta.
+                </p>
+            </details>
+
+            <details>
+                <summary>¿Puedo revisar un vehículo antes de ofertar?</summary>
+                <p>
+                    Puedes consultar sus fotografías,
+                    descripción, kilometraje y demás
+                    información publicada.
+                </p>
+            </details>
+
+            <details>
+                <summary>¿Cómo funcionan las subastas en vivo?</summary>
+                <p>
+                    Actualmente el acceso a las subastas
+                    en vivo está sujeto a invitación
+                    del administrador.
+                </p>
+            </details>
+
+        </div>
+
+    </div>
+
+</section>
+
+<!-- UBICACIONES -->
+<section class="home-section home-section-gray"
+         id="ubicaciones">
+
+    <div class="container">
+
+        <div class="home-locations-grid">
+
+            <div>
+
+                <h2>Subastas de Vehículos por Ciudad</h2>
+
+                {% if location_counts %}
+
+                    {% for item in location_counts %}
+
+                    <a href="{{ url_for('auctions.vehicles', location=item.name) }}">
+                        <span>{{ item.name }}</span>
+                        <strong>{{ item.count }}</strong>
+                    </a>
+
+                    {% endfor %}
+
+                {% else %}
+
+                    <p>No hay ubicaciones disponibles por el momento.</p>
+
+                {% endif %}
+
+            </div>
+
+            <div>
+
+                <h2>Subastas de Vehículos por Estado</h2>
+
+                {% if state_counts %}
+
+                    {% for item in state_counts %}
+
+                    <a href="{{ url_for('auctions.vehicles', state=item.name) }}">
+                        <span>{{ item.name }}</span>
+                        <strong>{{ item.count }}</strong>
+                    </a>
+
+                    {% endfor %}
+
+                {% else %}
+
+                    <p>No hay estados disponibles por el momento.</p>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+<!-- REGISTRO -->
+<section class="home-register-section">
+
+    <div class="container">
+
+        <h2>¿Listo para encontrar tu próximo vehículo?</h2>
+
+        <p>
+            Explora las oportunidades disponibles
+            y participa en nuestras subastas.
+        </p>
+
+        {% if current_user %}
+
+            <a href="{{ url_for('auctions.vehicles') }}">
+                Explorar vehículos
+            </a>
+
+        {% else %}
+
+            <a href="{{ url_for('auth.register') }}">
+                Regístrate gratis
+            </a>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
 {% endblock %}

@@ -130,6 +130,65 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertNotIn("Scheduled listing", page)
         self.assertNotIn("Expired listing", page)
 
+    def test_homepage_includes_reference_sections_and_scheduled_auctions(self):
+        active = self.create_vehicle()
+        now = datetime.now(timezone.utc)
+        scheduled = self.create_vehicle(
+            status="programada",
+            starts_at=now + timedelta(days=2),
+            ends_at=now + timedelta(days=3),
+            vin=None,
+            lot_number="LOT-SCHEDULED-HOME",
+            title="Subasta programada",
+        )
+        scheduled.image_url = "/static/uploads/vehicles/demo-scheduled.jpg"
+        db.session.add(VehicleImage(
+            vehicle=scheduled,
+            image_url="/static/uploads/vehicles/demo-gallery-2.jpg",
+            position=0,
+        ))
+        db.session.commit()
+
+        page = self.client.get("/").get_data(as_text=True)
+
+        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertIn("Próximas Subastas de Autos Cerca de Ti", page)
+        self.assertIn("Por estilo de carrocería", page)
+        self.assertIn("Por marca", page)
+        self.assertIn("Por tipo de vehículo", page)
+        self.assertIn("Preguntas frecuentes sobre subastas", page)
+        self.assertIn(scheduled.location, page)
+        self.assertIn("auction-card-image", page)
+        self.assertIn(scheduled.image_url, page)
+        self.assertIn("auction-image-badge", page)
+        self.assertIn("auction-card-gallery", page)
+        self.assertIn("demo-gallery-2.jpg", page)
+        self.assertNotIn("No hay subastas programadas", page)
+
+    def test_inventory_filters_by_make_body_style_type_and_year(self):
+        self.create_vehicle()
+        ford = self.create_vehicle(
+            vin=None,
+            lot_number="LOT-FORD",
+            title="Ford Explorer",
+        )
+        ford.make = "Ford"
+        ford.model = "Explorer"
+        ford.body_style = "SUV"
+        ford.vehicle_type = "Camión"
+        ford.year = 2022
+        db.session.commit()
+
+        make_page = self.client.get("/vehiculos?make=Ford").get_data(as_text=True)
+        type_page = self.client.get("/vehiculos?type=Camión").get_data(as_text=True)
+        body_page = self.client.get("/vehiculos?body_style=SUV").get_data(as_text=True)
+        year_page = self.client.get("/vehiculos?year_from=2021&year_to=2023").get_data(as_text=True)
+
+        self.assertIn("Ford Explorer", make_page)
+        self.assertIn("Ford Explorer", type_page)
+        self.assertIn("Ford Explorer", body_page)
+        self.assertIn("Ford Explorer", year_page)
+
     def test_search_matches_vin_and_lot_number(self):
         self.create_vehicle(vin="1HGCM82633A004352")
         self.assertIn(
@@ -140,6 +199,44 @@ class MarketplaceRoleTests(unittest.TestCase):
             "Honda Civic LX",
             self.client.get("/vehiculos?q=LOT-1001").get_data(as_text=True),
         )
+
+    def test_location_filters_and_information_pages(self):
+        vehicle = self.create_vehicle()
+        vehicle.location = "Miami, FL"
+        vehicle.vin = "1HGCM82633A004352"
+        vehicle.lot_number = "LOT-MIAMI"
+        vehicle.primary_damage = "Frontal"
+        db.session.commit()
+
+        location_page = self.client.get("/vehiculos?location=Miami").get_data(as_text=True)
+        state_page = self.client.get("/vehiculos?state=FL").get_data(as_text=True)
+        detail_page = self.client.get(f"/vehiculos/{vehicle.id}").get_data(as_text=True)
+
+        self.assertIn("Honda Civic LX", location_page)
+        self.assertIn("Honda Civic LX", state_page)
+        self.assertIn("1HGCM82633A004352", detail_page)
+        self.assertIn("LOT-MIAMI", detail_page)
+        self.assertIn("Frontal", detail_page)
+        self.assertEqual(self.client.get("/informacion/privacidad").status_code, 200)
+        self.assertEqual(self.client.get("/informacion/inexistente").status_code, 404)
+
+    def test_homepage_has_dropdown_registration_brand_marks_and_demo_command(self):
+        self.create_vehicle()
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn("nav-dropdown-toggle", page)
+        self.assertIn("Regístrate gratis", page)
+        self.assertIn("make-logo", page)
+        self.assertIn("body-style-icon", page)
+        self.assertIn("SUV", page)
+        self.assertIn("Limusina", page)
+
+        result = self.app.test_cli_runner().invoke(args=["seed-demo"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("vehículos nuevos", result.output)
+        self.assertGreaterEqual(Vehicle.query.count(), 19)
+        settings = db.session.get(AdminSettings, 1)
+        self.assertEqual(settings.phone, "+57 300 123 4567")
+        self.assertEqual(settings.contact_email, "ventas@abetterdemo.test")
 
     def test_client_cannot_view_draft_or_scheduled_by_direct_id(self):
         draft = self.create_vehicle(status="borrador", vin=None, lot_number=None)

@@ -27,6 +27,18 @@
         <span class="eyebrow eyebrow-dark">{{ vehicle.year }} &middot; {{ vehicle.location }}</span>
         <h1>{{ vehicle.title }}</h1>
         <p>{{ vehicle.make }} {{ vehicle.model }} &middot; {{ "{:,}".format(vehicle.mileage) }} {{ vehicle.mileage_unit or "mi" }}</p>
+        <dl class="vehicle-spec-list">
+          {% if vehicle.vin %}<div><dt>VIN</dt><dd>{{ vehicle.vin }}</dd></div>{% endif %}
+          {% if vehicle.lot_number %}<div><dt>Número de lote</dt><dd>{{ vehicle.lot_number }}</dd></div>{% endif %}
+          {% if vehicle.vehicle_type %}<div><dt>Tipo</dt><dd>{{ vehicle.vehicle_type }}</dd></div>{% endif %}
+          {% if vehicle.body_style %}<div><dt>Carrocería</dt><dd>{{ vehicle.body_style }}</dd></div>{% endif %}
+          {% if vehicle.condition_status %}<div><dt>Condición</dt><dd>{{ vehicle.condition_status }}</dd></div>{% endif %}
+          {% if vehicle.title_status %}<div><dt>Estado del título</dt><dd>{{ vehicle.title_status }}</dd></div>{% endif %}
+          {% if vehicle.primary_damage %}<div><dt>Daño principal</dt><dd>{{ vehicle.primary_damage }}</dd></div>{% endif %}
+        </dl>
+        {% if vehicle.damage_notes %}
+        <div class="damage-notes"><strong>Detalle de daños</strong><p>{{ vehicle.damage_notes }}</p></div>
+        {% endif %}
         {% if vehicle.description %}<div class="auction-description">{{ vehicle.description }}</div>{% endif %}
         <div class="auction-price">
           <span>Oferta actual</span>
