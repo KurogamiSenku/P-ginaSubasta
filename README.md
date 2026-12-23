@@ -25,7 +25,7 @@ Plataforma web en español para explorar vehículos de subasta. La aplicación e
 3. Crea una base de datos PostgreSQL llamada `a_better_bid` y configura la URL de conexión para tu servidor local:
 
    ```powershell
-   $env:DATABASE_URL = "postgresql+psycopg://postgres:TU_CONTRASENA_CODIFICADA@localhost:5433/a_better_bid?connect_timeout=10"
+   $env:DATABASE_URL = "postgresql+psycopg://postgres:TU_CONTRASENA_CODIFICADA@localhost:5432/a_better_bid?connect_timeout=10"
    ```
 
 

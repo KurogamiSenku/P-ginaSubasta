@@ -21,7 +21,7 @@ def create_app(test_config=None):
         SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
         SQLALCHEMY_DATABASE_URI=os.environ.get(
             "DATABASE_URL",
-            "postgresql+psycopg://postgres:postgres@localhost:5433/a_better_bid",
+            "postgresql+psycopg://postgres:postgres@localhost:5432/a_better_bid",
         ),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         MAX_CONTENT_LENGTH=5 * 1024 * 1024,

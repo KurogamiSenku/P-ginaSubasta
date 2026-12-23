@@ -707,9 +707,16 @@
             {% if current_user %}
             <a class="home-register-card-button" href="{{ url_for('auctions.vehicles') }}">Explorar vehículos</a>
             {% else %}
-            <div class="home-register-options">
-                <a href="{{ url_for('auth.register') }}">Crear cuenta con correo electrónico</a>
-            </div>
+            <form method="post" action="{{ url_for('auth.register') }}" class="home-register-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="sr-only" for="home-register-name">Nombre completo</label>
+                <input id="home-register-name" name="name" type="text" maxlength="120" autocomplete="name" placeholder="Nombre" required>
+                <label class="sr-only" for="home-register-email">Correo electrónico</label>
+                <input id="home-register-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="Correo electrónico" required>
+                <label class="sr-only" for="home-register-password">Contraseña</label>
+                <input id="home-register-password" name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Contraseña" required>
+                <button type="submit">Registrarse ahora</button>
+            </form>
             <p>¿Ya eres miembro? <a href="{{ url_for('auth.login') }}">Entrar</a></p>
             {% endif %}
         </div>
