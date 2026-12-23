@@ -17,6 +17,42 @@
       </div>
     </div>
 
+    <section class="dashboard-section" id="solicitudes">
+      <h2>Solicitudes de clientes <span class="history-count">{{ new_request_count }} nuevas</span></h2>
+      {% if contact_requests %}
+      <div class="table-responsive"><table class="table dashboard-table">
+        <thead><tr><th>Cliente</th><th>Motivo</th><th>Mensaje</th><th>Fecha (UTC)</th><th>Acciones</th></tr></thead>
+        <tbody>
+          {% for item in contact_requests %}
+          <tr>
+            <td>{{ item.name }}<br><a href="mailto:{{ item.email }}">{{ item.email }}</a>{% if item.phone %}<br>{{ item.phone }}{% endif %}</td>
+            <td>
+              {% if item.kind == "venta" %}<strong>Quiere vender</strong><br>{{ item.year }} {{ item.make }} {{ item.model }}<br>{{ item.location }}{% if item.mileage is not none %}<br>Kilometraje: {{ "{:,}".format(item.mileage) }}{% endif %}
+              {% else %}<strong>Consulta</strong><br>{{ item.vehicle.title if item.vehicle else "Vehículo eliminado" }}{% endif %}
+            </td>
+            <td class="request-message">{{ item.message }}</td>
+            <td>{{ item.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+            <td>
+              <form action="{{ url_for('admin.update_contact_request', request_id=item.id) }}" method="post" class="role-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="status" aria-label="Estado de la solicitud de {{ item.name }}">
+                  {% for value, label in (("nueva", "Nueva"), ("contactada", "Contactada"), ("cerrada", "Cerrada")) %}
+                  <option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-default btn-xs" type="submit">Guardar</button>
+              </form>
+              {% if item.kind == "venta" %}<a class="btn btn-default btn-xs" href="{{ url_for('admin.create_auction', solicitud=item.id) }}">Crear subasta</a>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="empty-state"><p>Aún no hay solicitudes de venta ni consultas.</p></div>
+      {% endif %}
+    </section>
+
     <section class="dashboard-section">
       <h2>Subastas <span class="history-count">{{ vehicles|length }}</span></h2>
       {% if vehicles %}
@@ -27,7 +63,10 @@
           <tr>
             <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">{{ vehicle.title }}</a></td>
             <td>{{ vehicle.status }}</td>
-            <td>{{ vehicle.currency or "USD" }} ${{ "{:,.2f}".format(vehicle.current_bid) }}</td>
+            <td>{{ vehicle.currency or "USD" }} ${{ "{:,.2f}".format(vehicle.current_bid) }}
+              {% if vehicle.leading_bid %}<br><small>{{ "Ganador" if vehicle.status == "cerrada" else "Va ganando" }}: {{ vehicle.leading_bid.bidder.name }} ({{ vehicle.leading_bid.bidder.email }})</small>
+              {% elif vehicle.status == "cerrada" %}<br><small>Sin ofertas</small>{% endif %}
+            </td>
             <td>
               {% if vehicle.auction_starts_at %}Abre {{ vehicle.auction_starts_at.strftime("%Y-%m-%d %H:%M") }}{% endif %}
               {% if vehicle.auction_ends_at %}<br>Cierra {{ vehicle.auction_ends_at.strftime("%Y-%m-%d %H:%M") }}{% endif %}

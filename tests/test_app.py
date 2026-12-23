@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from app import create_app
 from extensions import db
-from models import AdminSettings, Bid, User, Vehicle, VehicleImage
+from models import AdminSettings, Bid, ContactRequest, User, Vehicle, VehicleImage
 
 
 class MarketplaceRoleTests(unittest.TestCase):
@@ -265,20 +265,19 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertEqual(settings.phone, "+57 300 123 4567")
         self.assertEqual(settings.contact_email, "ventas@abetterdemo.test")
 
-    def test_client_cannot_view_draft_or_scheduled_by_direct_id(self):
-        draft = self.create_vehicle(status="borrador", vin=None, lot_number=None)
+    def test_client_can_view_scheduled_but_not_draft_by_direct_id(self):
+        now = datetime.now(timezone.utc)
+        draft = self.create_vehicle(status="borrador")
         scheduled = self.create_vehicle(
             status="programada",
-            starts_at=datetime.now(timezone.utc) + timedelta(days=1),
-            ends_at=datetime.now(timezone.utc) + timedelta(days=2),
-            vin=None,
-            lot_number=None,
+            starts_at=now + timedelta(days=1),
+            ends_at=now + timedelta(days=2),
         )
-        client_user = self.create_user("client@example.com")
-        self.login_as(client_user)
-
+        self.login_as(self.create_user("client@example.com"))
         self.assertEqual(self.client.get(f"/vehiculos/{draft.id}").status_code, 404)
-        self.assertEqual(self.client.get(f"/vehiculos/{scheduled.id}").status_code, 404)
+        page = self.client.get(f"/vehiculos/{scheduled.id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn('name="amount"', page.get_data(as_text=True))
 
     def test_admin_can_view_draft_by_direct_id(self):
         draft = self.create_vehicle(status="borrador", vin=None, lot_number=None)
@@ -430,7 +429,7 @@ class MarketplaceRoleTests(unittest.TestCase):
         vehicle = self.create_vehicle()
         self.login_as(self.create_user("client@example.com"))
         response = self.client.post(
-            f"/vehiculos/{vehicle.id}/ofertas", data={"amount": "3574.99"}
+            f"/vehiculos/{vehicle.id}/ofertas", data={"amount": "3499.99"}
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(vehicle.current_bid, Decimal("3500"))
@@ -495,12 +494,115 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertEqual(user.role, "admin")
         self.assertTrue(user.is_admin)
 
-    def test_live_auction_page_shows_live_inventory(self):
-        response = self.client.get("/subastas-en-vivo")
-        page = response.get_data(as_text=True)
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("Subastas virtuales abiertas", page)
-        self.assertIn("Subastas en vivo", page)
+    def test_calendar_replaces_live_auctions(self):
+        now = datetime.now(timezone.utc)
+        self.create_vehicle(title="Auto abierto")
+        self.create_vehicle(
+            status="programada", title="Auto próximo",
+            starts_at=now + timedelta(days=1), ends_at=now + timedelta(days=2),
+        )
+        self.assertIn("/calendario", self.client.get("/subastas-en-vivo").headers["Location"])
+        page = self.client.get("/calendario").get_data(as_text=True)
+        self.assertIn("Auto abierto", page)
+        self.assertIn("Auto próximo", page)
+        self.assertNotIn("en vivo", self.client.get("/").get_data(as_text=True).lower())
+
+    def test_auctions_open_and_close_on_schedule(self):
+        now = datetime.now(timezone.utc)
+        opening = self.create_vehicle(status="programada")
+        ended = self.create_vehicle(ends_at=now - timedelta(seconds=1), starts_at=now - timedelta(days=1))
+        draft = self.create_vehicle(status="borrador")
+        self.client.get("/vehiculos")
+        db.session.expire_all()
+        self.assertEqual(
+            [opening.status, ended.status, draft.status], ["activa", "cerrada", "borrador"]
+        )
+
+    def test_first_bid_can_match_opening_price_and_next_needs_increment(self):
+        vehicle = self.create_vehicle()
+        self.login_as(self.create_user("client@example.com"))
+        url = f"/vehiculos/{vehicle.id}/ofertas"
+        self.assertEqual(self.client.post(url, data={"amount": "3500"}).status_code, 302)
+        self.assertEqual(self.client.post(url, data={"amount": "3574.99"}).status_code, 400)
+        self.assertEqual(self.client.post(url, data={"amount": "3575"}).status_code, 302)
+
+    def test_winner_is_visible_to_admin_and_bidders_only(self):
+        vehicle = self.create_vehicle()
+        winner, loser = self.create_user("winner@example.com"), self.create_user("loser@example.com")
+        for user, amount in ((loser, "3500"), (winner, "3600")):
+            self.login_as(user)
+            self.client.post(f"/vehiculos/{vehicle.id}/ofertas", data={"amount": amount})
+        vehicle.auction_ends_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.session.commit()
+
+        self.login_as(winner)
+        self.assertIn("Ganaste", self.client.get("/cuenta").get_data(as_text=True))
+        detail = self.client.get(f"/vehiculos/{vehicle.id}").get_data(as_text=True)
+        self.assertIn("Ganaste esta subasta", detail)
+        self.login_as(loser)
+        self.assertIn("No ganadora", self.client.get("/cuenta").get_data(as_text=True))
+        self.login_as(self.create_user("other@example.com"))
+        self.assertEqual(self.client.get(f"/vehiculos/{vehicle.id}").status_code, 404)
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        self.assertIn("Ganador: winner", self.client.get("/admin/").get_data(as_text=True))
+
+    def sale_form(self, **overrides):
+        return {
+            "name": "Ana Ruiz", "email": "ana@example.com", "phone": "300 000 0000",
+            "make": "Mazda", "model": "3", "year": "2019", "mileage": "50000",
+            "location": "Medellín", "message": "Único dueño.", **overrides,
+        }
+
+    def test_sale_request_is_saved_and_reaches_the_admin_panel(self):
+        self.assertEqual(self.client.post("/vender", data=self.sale_form()).status_code, 302)
+        request = ContactRequest.query.one()
+        self.assertEqual((request.kind, request.status, request.year), ("venta", "nueva", 2019))
+        self.assertEqual(Vehicle.query.count(), 0)
+
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        self.assertIn("ana@example.com", self.client.get("/admin/").get_data(as_text=True))
+        form = self.client.get(f"/admin/subastas/nueva?solicitud={request.id}").get_data(as_text=True)
+        self.assertIn('value="2019 Mazda 3"', form)
+        self.client.post(f"/admin/solicitudes/{request.id}/estado", data={"status": "contactada"})
+        self.assertEqual(request.status, "contactada")
+
+    def test_invalid_sale_request_keeps_the_form(self):
+        for bad in ({"email": "x"}, {"year": "1500"}, {"year": "a"}, {"mileage": "-1"}, {"message": " "}):
+            response = self.client.post("/vender", data=self.sale_form(**bad))
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('value="Mazda"', response.get_data(as_text=True))
+        self.assertEqual(ContactRequest.query.count(), 0)
+
+    def test_client_cannot_update_contact_requests(self):
+        self.client.post("/vender", data=self.sale_form())
+        self.login_as(self.create_user("client@example.com"))
+        response = self.client.post("/admin/solicitudes/1/estado", data={"status": "cerrada"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_vehicle_question_is_saved_even_without_email_settings(self):
+        vehicle = self.create_vehicle()
+        self.login_as(self.create_user("client@example.com"))
+        response = self.client.post(
+            f"/vehiculos/{vehicle.id}/contactar", data={"message": "¿Tiene llaves?"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ContactRequest.query.one().vehicle_id, vehicle.id)
+
+    def test_admin_can_edit_vehicle_with_uploaded_photo(self):
+        vehicle = self.create_vehicle(status="borrador")
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        url = f"/admin/subastas/{vehicle.id}/editar"
+        photo = "/static/uploads/vehicles/foto.jpg"
+        saved = self.client.post(url, data=self.valid_auction_form(image_url=photo))
+        self.assertEqual(saved.status_code, 302)
+        self.assertEqual(vehicle.image_url, photo)
+        rejected = self.client.post(url, data=self.valid_auction_form(image_url="javascript:alert(1)"))
+        self.assertEqual(rejected.status_code, 400)
+
+    def test_state_menu_matches_state_codes(self):
+        self.create_vehicle(title="Auto en Miami")
+        self.assertIn("Auto en Miami", self.client.get("/vehiculos?state=Florida").get_data(as_text=True))
+        self.assertNotIn("Auto en Miami", self.client.get("/vehiculos?state=Texas").get_data(as_text=True))
 
     def test_contact_route_requires_login(self):
         vehicle = self.create_vehicle()

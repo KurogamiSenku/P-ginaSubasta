@@ -18,7 +18,7 @@ def get_admin_settings():
     return settings
 
 
-def send_mail(to_email, subject, body):
+def send_mail(to_email, subject, body, reply_to=None):
     settings = get_admin_settings()
     host = settings.smtp_host or current_app.config.get("MAIL_HOST")
     port = settings.smtp_port or current_app.config.get("MAIL_PORT")
@@ -28,13 +28,14 @@ def send_mail(to_email, subject, body):
     if not host or not port or not sender or not to_email:
         return False, "El correo no está configurado. El administrador puede hacerlo desde el panel."
 
-    message = EmailMessage()
-    message["From"] = f"{settings.display_name} <{sender}>"
-    message["To"] = to_email
-    message["Subject"] = subject
-    message.set_content(body)
-
     try:
+        message = EmailMessage()
+        message["From"] = f"{settings.display_name} <{sender}>"
+        message["To"] = to_email
+        message["Subject"] = " ".join(subject.split())
+        if reply_to:
+            message["Reply-To"] = reply_to
+        message.set_content(body)
         with smtplib.SMTP(host, int(port), timeout=15) as server:
             if settings.smtp_use_tls:
                 server.starttls()

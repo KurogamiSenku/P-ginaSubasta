@@ -1,17 +1,27 @@
+import re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
-from sqlalchemy import func, or_, select
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required, role_required
 from extensions import db
-from models import Bid, User, Vehicle
-from mail_service import send_mail, signed_message_body
+from models import Bid, ContactRequest, User, Vehicle
+from mail_service import get_admin_settings, send_mail
 
 auctions = Blueprint("auctions", __name__)
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# Los vehículos guardan "Ciudad, CÓDIGO"; el menú muestra el nombre del estado.
+STATE_CODES = {
+    "california": "CA", "florida": "FL", "texas": "TX", "nueva york": "NY",
+    "colorado": "CO", "míchigan": "MI", "washington": "WA", "luisiana": "LA",
+    "minnesota": "MN", "carolina del norte": "NC", "ohio": "OH", "oregón": "OR",
+    "carolina del sur": "SC", "tennessee": "TN",
+}
 
 VEHICLE_TYPE_CATEGORIES = [
     {"name": "Carros", "icon": "car-side.svg", "aliases": ("Automóvil", "Automovil", "Carro", "Carros", "Camioneta", "Camionetas")},
@@ -35,6 +45,58 @@ def as_utc(value):
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
+
+
+def sync_auction_states():
+    """Abre y cierra las subastas según su horario, sin intervención manual."""
+    now = utc_now()
+    closed = db.session.execute(
+        update(Vehicle)
+        .where(
+            Vehicle.status.in_(("programada", "activa")),
+            Vehicle.auction_ends_at <= now,
+        )
+        .values(status="cerrada")
+        .execution_options(synchronize_session=False)
+    )
+    opened = db.session.execute(
+        update(Vehicle)
+        .where(
+            Vehicle.status == "programada",
+            Vehicle.auction_starts_at <= now,
+            Vehicle.auction_ends_at > now,
+        )
+        .values(status="activa")
+        .execution_options(synchronize_session=False)
+    )
+    if closed.rowcount or opened.rowcount:
+        db.session.commit()
+
+
+@auctions.before_app_request
+def refresh_auction_states():
+    if request.method == "GET" and request.endpoint not in {None, "static"}:
+        sync_auction_states()
+
+
+def notify_administrator(subject, details, reply_to):
+    """Avisa por correo. La solicitud ya está guardada, así que un fallo no la pierde."""
+    settings = get_admin_settings()
+    sent, error = send_mail(settings.contact_email, subject, details, reply_to=reply_to)
+    if not sent:
+        current_app.logger.warning("Aviso al administrador sin enviar: %s", error)
+
+
+def can_view_vehicle(vehicle):
+    if g.user is not None and g.user.role == "admin":
+        return True
+    if vehicle.status == "programada" or is_publicly_available(vehicle):
+        return True
+    return (
+        g.user is not None
+        and vehicle.status in {"activa", "cerrada", "cancelada"}
+        and any(bid.bidder_id == g.user.id for bid in vehicle.bids)
+    )
 
 
 def is_publicly_available(vehicle, now=None):
@@ -137,7 +199,13 @@ def find_vehicles(
     if location:
         query = query.filter(Vehicle.location.ilike(f"%{location}%"))
     if state:
-        query = query.filter(Vehicle.location.ilike(f"%, {state}%"))
+        code = STATE_CODES.get(state.casefold(), state)
+        query = query.filter(
+            or_(
+                Vehicle.location.ilike(f"%, {code}"),
+                Vehicle.location.ilike(f"%, {state}"),
+            )
+        )
     if primary_damage:
         query = query.filter(Vehicle.primary_damage.ilike(primary_damage))
     if title_status:
@@ -447,22 +515,33 @@ def vehicles():
     )
 
 
-@auctions.get("/subastas-en-vivo")
-def live_auctions():
+@auctions.get("/calendario")
+def calendar():
     now = utc_now()
-    live_vehicles = (
+    vehicles = (
         Vehicle.query.filter(
-            Vehicle.status == "activa",
-            Vehicle.auction_starts_at <= now,
+            or_(
+                Vehicle.status == "programada",
+                and_(Vehicle.status == "activa", Vehicle.auction_starts_at <= now),
+            ),
             Vehicle.auction_ends_at > now,
-            Vehicle.review_status == "approved",
         )
-        .options(selectinload(Vehicle.images))
-        .order_by(Vehicle.auction_ends_at.asc())
-        .limit(12)
+        .order_by(Vehicle.auction_starts_at.asc(), Vehicle.id.asc())
         .all()
     )
-    return render_template("live_auctions.html", live_vehicles=live_vehicles)
+    return render_template(
+        "calendar.html",
+        open_auctions=sorted(
+            (item for item in vehicles if item.status == "activa"),
+            key=lambda item: item.auction_ends_at,
+        ),
+        upcoming_auctions=[item for item in vehicles if item.status == "programada"],
+    )
+
+
+@auctions.get("/subastas-en-vivo")
+def live_auctions():
+    return redirect(url_for("auctions.calendar"))
 
 
 @auctions.get("/informacion/<slug>")
@@ -494,15 +573,13 @@ def informacion(slug):
 @auctions.get("/vehiculos/<int:vehicle_id>")
 def vehicle_detail(vehicle_id):
     vehicle = db.get_or_404(Vehicle, vehicle_id)
-    is_admin = g.user is not None and g.user.role == "admin"
-    auction_open = is_publicly_available(vehicle)
-    if not is_admin and not auction_open:
+    if not can_view_vehicle(vehicle):
         abort(404)
-    next_bid = vehicle.current_bid + vehicle.minimum_increment
+    auction_open = is_publicly_available(vehicle)
     return render_template(
         "auctions/detail.html",
         vehicle=vehicle,
-        next_bid=next_bid,
+        next_bid=vehicle.next_bid,
         auction_open=auction_open,
     )
 
@@ -511,40 +588,99 @@ def vehicle_detail(vehicle_id):
 @login_required
 def contact_administrator(vehicle_id):
     vehicle = db.get_or_404(Vehicle, vehicle_id)
+    if not can_view_vehicle(vehicle):
+        abort(404)
     message = request.form.get("message", "").strip()
     if not message or len(message) > 5000:
         abort(400, description="Escribe un mensaje válido de máximo 5000 caracteres.")
 
-    from mail_service import get_admin_settings
-
-    settings = get_admin_settings()
-    recipient = settings.contact_email
-    if not recipient:
-        flash("El administrador todavía no configuró su correo profesional.", "error")
-        return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
-
-    admin_body = signed_message_body(
-        f"Hola {settings.display_name},",
-        f"{g.user.name} ({g.user.email}) quiere hablar contigo sobre:\n"
-        f"{vehicle.year} {vehicle.make} {vehicle.model} - {vehicle.title}\n\n"
-        f"Mensaje:\n{message}",
-    )
-    sent, mail_error = send_mail(
-        recipient,
-        f"Consulta sobre {vehicle.title}",
-        admin_body,
-    )
-    if sent:
-        confirmation = signed_message_body(
-            f"Hola {g.user.name},",
-            f"Recibimos tu consulta sobre {vehicle.title}. "
-            f"El administrador se pondrá en contacto contigo.",
+    db.session.add(
+        ContactRequest(
+            kind="consulta",
+            name=g.user.name,
+            email=g.user.email,
+            message=message,
+            user_id=g.user.id,
+            vehicle_id=vehicle.id,
         )
-        send_mail(g.user.email, f"Consulta recibida: {vehicle.title}", confirmation)
-        flash("Tu mensaje fue enviado al administrador.", "success")
-    else:
-        flash(mail_error or "No se pudo enviar el mensaje.", "error")
+    )
+    db.session.commit()
+    notify_administrator(
+        f"Consulta sobre {vehicle.title}",
+        f"{g.user.name} ({g.user.email}) quiere hablar contigo sobre "
+        f"{vehicle.title}, lote {vehicle.lot_number or 'sin número'}.\n\n"
+        f"Mensaje:\n{message}",
+        g.user.email,
+    )
+    flash("El administrador recibió tu consulta y te responderá por correo.", "success")
     return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
+
+
+@auctions.route("/vender", methods=["GET", "POST"])
+def sell_vehicle():
+    if request.method == "GET":
+        return render_template("sell.html", values={})
+
+    values = {key: value.strip() for key, value in request.form.items()}
+    error = None
+    year = mileage = None
+    try:
+        year = int(values.get("year", ""))
+        mileage = int(values["mileage"]) if values.get("mileage") else None
+    except ValueError:
+        error = "Revisa el año y el kilometraje."
+
+    limits = {
+        "name": ("tu nombre", 120), "make": ("la marca", 80),
+        "model": ("el modelo", 100), "location": ("la ubicación", 120),
+        "message": ("los detalles del vehículo", 5000),
+    }
+    for field, (label, maximum) in limits.items():
+        if error is None and not 0 < len(values.get(field, "")) <= maximum:
+            error = f"Escribe {label} (máximo {maximum} caracteres)."
+    if error is None:
+        email = values.get("email", "").lower()
+        if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+            error = "Escribe un correo electrónico válido."
+        elif len(values.get("phone", "")) > 40:
+            error = "El teléfono no puede superar 40 caracteres."
+        elif not 1886 <= year <= utc_now().year + 1:
+            error = "El año del vehículo no es válido."
+        elif mileage is not None and not 0 <= mileage <= 10_000_000:
+            error = "El kilometraje no es válido."
+    if error:
+        flash(error, "error")
+        return render_template("sell.html", values=values), 400
+
+    db.session.add(
+        ContactRequest(
+            kind="venta",
+            name=values["name"],
+            email=email,
+            phone=values.get("phone") or None,
+            make=values["make"],
+            model=values["model"],
+            year=year,
+            mileage=mileage,
+            location=values["location"],
+            message=values["message"],
+            user_id=g.user.id if g.user else None,
+        )
+    )
+    db.session.commit()
+    notify_administrator(
+        f"Quieren vender: {year} {values['make']} {values['model']}",
+        f"{values['name']} quiere vender un vehículo.\n\n"
+        f"Vehículo: {year} {values['make']} {values['model']}\n"
+        f"Kilometraje: {mileage if mileage is not None else 'Sin indicar'}\n"
+        f"Ubicación: {values['location']}\n"
+        f"Correo: {email}\n"
+        f"Teléfono: {values.get('phone') or 'Sin indicar'}\n\n"
+        f"Detalles:\n{values['message']}",
+        email,
+    )
+    flash("Recibimos tu solicitud. El administrador se comunicará contigo.", "success")
+    return redirect(url_for("auctions.sell_vehicle"))
 
 
 @auctions.route("/vender/vehiculos/nuevo", methods=["GET", "POST"])
@@ -571,7 +707,7 @@ def place_bid(vehicle_id):
     except (InvalidOperation, ValueError):
         abort(400, description="Ingresa un monto de oferta válido.")
 
-    minimum_bid = vehicle.current_bid + vehicle.minimum_increment
+    minimum_bid = vehicle.next_bid
     if (
         not amount.is_finite()
         or amount < minimum_bid
@@ -583,6 +719,7 @@ def place_bid(vehicle_id):
     db.session.add(Bid(amount=amount, vehicle=vehicle, bidder=g.user))
     vehicle.current_bid = amount
     db.session.commit()
+    flash("Tu oferta fue registrada.", "success")
     return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
 
 

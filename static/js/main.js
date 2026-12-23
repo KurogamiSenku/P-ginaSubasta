@@ -89,8 +89,8 @@
             auctions: "Subastas", how_to_buy: "Cómo comprar", sell: "Vender mi auto",
             cars: "Carros", trucks: "Tracto camiones", rvs: "Casas rodantes / RV",
             motorcycles: "Motos", boats: "Barcos",
-            hero_title: "Subastas de Carros en Línea", hero_live: "Subastas en vivo",
-            hero_copy: "Más de 300,000 autos reparables, destrozados y de salvamento a la venta. Más de 150 subastas semanales en vivo abiertas al público.",
+            hero_title: "Subastas de Carros en Línea", hero_live: "Ver subastas",
+            hero_copy: "Explora vehículos usados, reparables y de salvamento, y haz tu oferta en línea antes del cierre de cada subasta.",
             hero_how: "Cómo funciona", hero_search: "Buscador de autos de subasta",
             advanced_search: "Búsqueda avanzada",
             search_placeholder: "Buscar vehículos por marca, modelo, VIN, lote"
@@ -100,8 +100,8 @@
             auctions: "Auctions", how_to_buy: "How to buy", sell: "Sell my car",
             cars: "Cars", trucks: "Trucks", rvs: "RVs",
             motorcycles: "Motorcycles", boats: "Boats",
-            hero_title: "Online Car Auctions", hero_live: "Live auctions",
-            hero_copy: "Explore repairable, damaged and salvage vehicles for sale, with live online auctions open to the public every week.",
+            hero_title: "Online Car Auctions", hero_live: "View auctions",
+            hero_copy: "Explore used, repairable and salvage vehicles, and place your bid online before each auction closes.",
             hero_how: "How it works", hero_search: "Find auction cars",
             advanced_search: "Advanced search",
             search_placeholder: "Search by make, model, VIN or lot number"

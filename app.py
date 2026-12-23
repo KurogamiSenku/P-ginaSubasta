@@ -3,7 +3,9 @@ import secrets
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from flask import Flask, g, session
+from flask import Flask, g, render_template, session
+from flask_wtf.csrf import CSRFError
+from werkzeug.exceptions import HTTPException
 
 from admin import admin, create_admin_command
 from auth import auth
@@ -24,7 +26,8 @@ def create_app(test_config=None):
             "postgresql+psycopg://postgres:postgres@localhost:5432/a_better_bid",
         ),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+        MAX_CONTENT_LENGTH=40 * 1024 * 1024,
+        MAX_IMAGE_BYTES=5 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         MAIL_HOST=os.environ.get("MAIL_HOST"),
@@ -87,7 +90,6 @@ def create_app(test_config=None):
             "02a21c7dd08b1b0883adb816ca60862977b3cd5c349b2e9ec4aefa2f32c62fc7.jpg",
             "1488919795eeacb0e04a7af651cc68d3a50f2edd5cb3ca06a67f12f363ae2b02.png",
             "42fd512e003df49f2d935cef7aae18ceaa38c3019944015505dd9e4f1c17c648.png",
-            "59144f7d2e329d14b075928057b60e1ae6c91d6c28e57905d8618acf9cb0c6fe.png",
             "5e3540fe2c56e616c765bd153f6684b2a36cc4408d9830b9ae03a0aedabe8a2c.png",
             "72b2eb8a23dbb5032fb08211ab9655c8c7e24062de4416ce6abae975e479a86e.gif",
             "74c29e2d31efac1a9aa10e38a0a36de40bcea4480c7e8de75a46d707278f4aad.png",
@@ -138,6 +140,21 @@ def create_app(test_config=None):
     def load_logged_in_user():
         user_id = session.get("user_id")
         g.user = db.session.get(User, user_id) if user_id is not None else None
+
+    @app.errorhandler(HTTPException)
+    def show_error(error):
+        messages = {
+            401: "Inicia sesión para continuar.",
+            403: "No tienes permiso para realizar esta acción.",
+            404: "No encontramos esta página o la subasta ya no está disponible.",
+            413: "Los archivos superan el límite total de 40 MB.",
+        }
+        message = messages.get(error.code, "No pudimos completar la solicitud.")
+        if isinstance(error, CSRFError):
+            message = "El formulario venció. Vuelve a la página anterior, recárgala e inténtalo de nuevo."
+        elif error.description and error.description != type(error).description:
+            message = error.description
+        return render_template("error.html", message=message), error.code
 
     @app.context_processor
     def inject_template_values():

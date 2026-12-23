@@ -17,12 +17,11 @@
     <dl class="vehicle-card-specs">
       <div><dt>Daño</dt><dd>{{ vehicle.primary_damage or "Sin confirmar" }}</dd></div>
       <div><dt>Estado del título</dt><dd>{{ vehicle.title_status or "Por confirmar" }}</dd></div>
-      <div><dt>Kilometraje</dt><dd>{{ "{:,}".format(vehicle.mileage) }} mi</dd></div>
+      <div><dt>Kilometraje</dt><dd>{{ "{:,}".format(vehicle.mileage) }} {{ vehicle.mileage_unit or "mi" }}</dd></div>
       <div><dt>Ubicación</dt><dd>{{ vehicle.location }}</dd></div>
     </dl>
     <div class="vehicle-card-pricing">
-      <div><span>Oferta actual</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.current_bid) }}</strong></div>
-      <div><span>Cómpralo ahora</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format((vehicle.current_bid or 0) * 2) }}</strong></div>
+      <div><span>{{ "Oferta actual" if vehicle.bids else "Precio inicial" }}</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.current_bid) }}</strong></div>
     </div>
     <span class="vehicle-card-button">Oferta ahora</span>
   </a>

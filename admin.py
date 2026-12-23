@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from auctions import as_utc
 from auth_utils import login_required, role_required
 from extensions import db
-from models import AdminSettings, User, Vehicle, VehicleImage
+from models import AdminSettings, ContactRequest, User, Vehicle, VehicleImage
 from werkzeug.utils import secure_filename
 
 admin = Blueprint("admin", __name__, url_prefix="/admin")
@@ -27,7 +27,7 @@ STATE_TRANSITIONS = {
 }
 
 
-def _render_auction_form(vehicle=None, status=200):
+def _render_auction_form(vehicle=None, status=200, defaults=None):
     fields = (
         "title", "year", "make", "model", "vin", "lot_number", "vehicle_type",
         "body_style", "mileage", "mileage_unit", "location", "condition_status",
@@ -37,7 +37,7 @@ def _render_auction_form(vehicle=None, status=200):
     )
     values = {}
     for field in fields:
-        default = ""
+        default = (defaults or {}).get(field, "")
         if vehicle is not None:
             value = getattr(vehicle, "current_bid" if field == "opening_bid" else field, "")
             if field in {"auction_starts_at", "auction_ends_at"} and value:
@@ -60,8 +60,8 @@ def _save_vehicle_image(upload):
     allowed = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
     if extension not in allowed:
         return None, "La imagen debe ser JPG, PNG, WEBP o GIF."
-    content = upload.read(current_app.config["MAX_CONTENT_LENGTH"] + 1)
-    if len(content) > current_app.config["MAX_CONTENT_LENGTH"]:
+    content = upload.read(current_app.config["MAX_IMAGE_BYTES"] + 1)
+    if len(content) > current_app.config["MAX_IMAGE_BYTES"]:
         return None, "La imagen no puede superar 5 MB."
     if not content:
         return None, "El archivo seleccionado está vacío."
@@ -150,7 +150,10 @@ def _parse_vehicle_form():
         return None, "La unidad de kilometraje debe ser km o mi."
     if auction_starts_at and auction_ends_at and auction_starts_at >= auction_ends_at:
         return None, "La fecha de inicio debe ser anterior a la fecha de cierre."
-    if image_url and (
+    is_uploaded_image = bool(
+        re.fullmatch(r"/static/uploads/vehicles/[\w.-]+", image_url or "")
+    )
+    if image_url and not is_uploaded_image and (
         image_parts.scheme not in {"http", "https"} or not image_parts.netloc
     ):
         return None, "La imagen debe usar una URL HTTP o HTTPS válida."
@@ -203,7 +206,30 @@ def _parse_vehicle_form():
 def dashboard():
     vehicles = Vehicle.query.order_by(Vehicle.created_at.desc(), Vehicle.id.desc()).all()
     users = User.query.order_by(User.created_at.desc()).all()
-    return render_template("admin/dashboard.html", vehicles=vehicles, users=users)
+    contact_requests = ContactRequest.query.order_by(
+        (ContactRequest.status == "cerrada").asc(), ContactRequest.created_at.desc()
+    ).all()
+    return render_template(
+        "admin/dashboard.html",
+        vehicles=vehicles,
+        users=users,
+        contact_requests=contact_requests,
+        new_request_count=sum(item.status == "nueva" for item in contact_requests),
+    )
+
+
+@admin.post("/solicitudes/<int:request_id>/estado")
+@login_required
+@role_required("admin")
+def update_contact_request(request_id):
+    contact_request = db.get_or_404(ContactRequest, request_id)
+    status = request.form.get("status", "")
+    if status not in {"nueva", "contactada", "cerrada"}:
+        abort(400, description="El estado solicitado no es válido.")
+    contact_request.status = status
+    db.session.commit()
+    flash("Solicitud actualizada.", "success")
+    return redirect(url_for("admin.dashboard"))
 
 
 @admin.route("/subastas/nueva", methods=["GET", "POST"])
@@ -211,7 +237,19 @@ def dashboard():
 @role_required("admin")
 def create_auction():
     if request.method == "GET":
-        return _render_auction_form()
+        proposal = None
+        if request.args.get("solicitud", type=int):
+            proposal = db.get_or_404(ContactRequest, request.args.get("solicitud", type=int))
+        if proposal is None:
+            return _render_auction_form()
+        defaults = {
+            field: "" if getattr(proposal, field) is None else str(getattr(proposal, field))
+            for field in ("make", "model", "year", "mileage", "location")
+        }
+        defaults["title"] = " ".join(
+            filter(None, (defaults["year"], defaults["make"], defaults["model"]))
+        )[:160]
+        return _render_auction_form(defaults=defaults)
     values, error = _parse_vehicle_form()
     uploaded_url, upload_error = _save_vehicle_image(request.files.get("image_file"))
     gallery_urls, gallery_error = _save_vehicle_images(request.files.getlist("image_files"))

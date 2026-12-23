@@ -105,7 +105,7 @@ class Vehicle(db.Model):
     location: Mapped[str] = mapped_column(String(120), nullable=False)
     image_url: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(
-        String(16), nullable=False, default="draft", server_default="draft"
+        String(16), nullable=False, default="borrador", server_default="borrador"
     )
     review_status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="pending", server_default="pending"
@@ -134,6 +134,18 @@ class Vehicle(db.Model):
         passive_deletes=True,
     )
 
+    @property
+    def leading_bid(self) -> "Bid | None":
+        """Oferta más alta; al cerrar la subasta, es la ganadora."""
+        return max(self.bids, key=lambda bid: bid.amount, default=None)
+
+    @property
+    def next_bid(self) -> Decimal:
+        """Monto mínimo aceptado: la primera oferta puede igualar el precio inicial."""
+        if not self.bids and self.current_bid > 0:
+            return self.current_bid
+        return self.current_bid + self.minimum_increment
+
 
 class VehicleImage(db.Model):
     __tablename__ = "vehicle_images"
@@ -151,6 +163,47 @@ class VehicleImage(db.Model):
         server_default=func.now(),
     )
     vehicle: Mapped[Vehicle] = relationship(back_populates="images")
+
+
+class ContactRequest(db.Model):
+    """Mensajes para el administrador: propuestas de venta y consultas."""
+
+    __tablename__ = "contact_requests"
+    __table_args__ = (
+        CheckConstraint("kind IN ('venta', 'consulta')", name="ck_contact_request_kind"),
+        CheckConstraint(
+            "status IN ('nueva', 'contactada', 'cerrada')",
+            name="ck_contact_request_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="nueva", server_default="nueva"
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    make: Mapped[str | None] = mapped_column(String(80))
+    model: Mapped[str | None] = mapped_column(String(100))
+    year: Mapped[int | None] = mapped_column()
+    mileage: Mapped[int | None] = mapped_column()
+    location: Mapped[str | None] = mapped_column(String(120))
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(),
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    vehicle_id: Mapped[int | None] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="SET NULL")
+    )
+    vehicle: Mapped[Vehicle | None] = relationship()
 
 
 class AdminSettings(db.Model):

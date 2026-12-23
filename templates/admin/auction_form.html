@@ -8,7 +8,7 @@
     <div class="account-panel account-panel-wide">
       <span class="eyebrow eyebrow-dark">GESTIÓN ADMINISTRATIVA</span>
       <h1>{{ "Editar subasta" if vehicle else "Crear subasta" }}</h1>
-      <p>Las fechas se interpretan en UTC. Las subastas nuevas se guardan como borrador.</p>
+      <p>Las fechas se interpretan en UTC. Las subastas nuevas se guardan como borrador; al programarlas, abren y cierran solas según estas fechas.</p>
       <form method="post" enctype="multipart/form-data" class="account-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row">
@@ -32,9 +32,9 @@
           <div class="form-group col-sm-6"><label for="currency">Moneda (código ISO)</label><input class="form-control" id="currency" name="currency" maxlength="3" pattern="[A-Za-z]{3}" value="{{ values.currency }}" placeholder="USD"></div>
           <div class="form-group col-sm-6"><label for="auction_starts_at">Fecha y hora de apertura (UTC)</label><input class="form-control" id="auction_starts_at" name="auction_starts_at" type="datetime-local" value="{{ values.auction_starts_at }}"></div>
           <div class="form-group col-sm-6"><label for="auction_ends_at">Fecha y hora de cierre (UTC)</label><input class="form-control" id="auction_ends_at" name="auction_ends_at" type="datetime-local" value="{{ values.auction_ends_at }}"></div>
-          <div class="form-group col-xs-12"><label for="image_url">URL de imagen</label><input class="form-control" id="image_url" name="image_url" type="url" value="{{ values.image_url }}"></div>
+          <div class="form-group col-xs-12"><label for="image_url">URL de imagen</label><input class="form-control" id="image_url" name="image_url" type="text" value="{{ values.image_url }}"></div>
           <div class="form-group col-xs-12"><label for="image_file">O cargar imagen desde este equipo</label><input class="form-control" id="image_file" name="image_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small class="help-block">JPG, PNG, WEBP o GIF; máximo 5 MB. Si cargas un archivo, reemplaza la URL.</small></div>
-          <div class="form-group col-xs-12"><label for="image_files">Galería de imágenes</label><input class="form-control" id="image_files" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><small class="help-block">Puedes seleccionar varias imágenes. También puedes mantener la imagen principal anterior.</small></div>
+          <div class="form-group col-xs-12"><label for="image_files">Galería de imágenes</label><input class="form-control" id="image_files" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><small class="help-block">Puedes seleccionar varias imágenes (5 MB cada una, 40 MB en total). También puedes mantener la imagen principal anterior.</small></div>
           <div class="form-group col-xs-12"><label for="description">Descripción</label><textarea class="form-control" id="description" name="description" rows="5" maxlength="10000">{{ values.description }}</textarea></div>
         </div>
         <button class="btn btn-search" type="submit">{{ "Guardar cambios" if vehicle else "Crear borrador" }}</button>

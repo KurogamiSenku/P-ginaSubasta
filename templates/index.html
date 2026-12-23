@@ -24,14 +24,11 @@
             <h1 data-i18n="hero_title">Subastas de Carros en Línea</h1>
 
             <p data-i18n="hero_copy">
-                Más de 300,000 autos reparables, destrozados
-                y de salvamento a la venta.
-                Más de 150 subastas semanales en vivo
-                abiertas al público.
+                Explora vehículos usados, reparables y de salvamento, y haz tu oferta en línea antes del cierre de cada subasta.
             </p>
 
             <div class="home-hero-actions">
-                <a class="home-hero-link" href="{{ url_for('auctions.live_auctions') }}" data-i18n="hero_live">Subastas en vivo</a>
+                <a class="home-hero-link" href="{{ url_for('auctions.vehicles', sort='ending_soon') }}" data-i18n="hero_live">Ver subastas</a>
                 <a class="home-hero-secondary" href="#como-funciona" data-i18n="hero_how">Cómo funciona</a>
             </div>
 
@@ -108,7 +105,7 @@
 
             <h2>Próximas Subastas de Autos Cerca de Ti</h2>
 
-            <a href="{{ url_for('auctions.live_auctions') }}">
+            <a href="{{ url_for('auctions.calendar') }}">
                 Ver todas las próximas subastas →
             </a>
 
@@ -514,24 +511,24 @@
             <h2>Cómo hacer una oferta en autos en las subastas de A Better Bid</h2>
         </div>
         <p class="home-bidding-intro">
-            Experimente la emoción de nuestra subasta de automóviles en línea haciendo ofertas en tiempo real,
-            realizando ofertas preliminares previas a la subasta o comprando vehículos al instante.
+            Cada vehículo tiene una fecha de apertura y una de cierre. Al terminar, gana la oferta más alta
+            y el administrador coordina la compra contigo.
         </p>
         <div class="home-bidding-grid">
             <article>
                 <span class="glyphicon glyphicon-bullhorn" aria-hidden="true"></span>
-                <h3>Oferta en vivo</h3>
-                <p>Participa en las subastas virtuales en curso y compite contra otros postores en tiempo real.</p>
+                <h3>Haz tu oferta</h3>
+                <p>Entra a una subasta abierta y ofrece el mínimo indicado o un valor mayor.</p>
             </article>
             <article>
                 <span class="glyphicon glyphicon-time" aria-hidden="true"></span>
-                <h3>Oferta preliminar</h3>
-                <p>Coloca una preoferta antes de la subasta en vivo si no puedes participar durante el evento.</p>
+                <h3>Sigue la subasta</h3>
+                <p>Revisa en tu cuenta si vas ganando o si alguien superó tu oferta antes del cierre.</p>
             </article>
             <article>
-                <span class="glyphicon glyphicon-shopping-cart" aria-hidden="true"></span>
-                <h3>Cómpralo ahora</h3>
-                <p>Evita la subasta y compra al instante un vehículo disponible con precio fijo.</p>
+                <span class="glyphicon glyphicon-ok" aria-hidden="true"></span>
+                <h3>Coordina la compra</h3>
+                <p>Si ganas, el administrador se comunica contigo para acordar el pago y la entrega.</p>
             </article>
         </div>
     </div>
@@ -594,10 +591,10 @@
             </details>
 
             <details open>
-                <summary>¿Cómo funcionan las subastas en vivo?</summary>
+                <summary>¿Puedo vender mi vehículo en la plataforma?</summary>
                 <p>
-                    Las subastas habilitadas se realizan 100% en línea. Para participar, registra una cuenta
-                    y revisa los plazos y condiciones de cada vehículo.
+                    Sí. Envía los datos desde <a href="{{ url_for('auctions.sell_vehicle') }}">Vender mi auto</a>.
+                    El administrador se comunica contigo, revisa el vehículo y publica la subasta.
                 </p>
             </details>
 
@@ -695,7 +692,7 @@
     <div class="container home-register-layout">
         <div class="home-register-copy">
             <h2>Únete a A Better Bid GRATIS</h2>
-            <p>Oferta en autos en las subastas de autos en vivo.</p>
+            <p>Haz ofertas en línea por los vehículos disponibles.</p>
             <div class="home-register-steps">
                 <article><strong>1</strong><div><h3>Registrarse</h3><p>Únete gratis para acceder al inventario y comenzar a ofertar.</p></div></article>
                 <article><strong>2</strong><div><h3>Buscar</h3><p>Explora el catálogo y encuentra el vehículo que buscas.</p></div></article>

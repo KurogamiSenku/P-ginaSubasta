@@ -75,16 +75,15 @@ También puedes usar `.env.example` como referencia para las variables de entorn
 ## Funcionalidades
 
 - Registro, inicio y cierre de sesión; el registro público nunca puede crear administradores.
-- Cada cuenta puede comprar y vender; los vendedores envían vehículos para revisión antes de publicarlos.
-- El panel de administración permite aprobar o rechazar subastas y consultar las cuentas registradas.
-- Las subastas aceptan ofertas con incremento mínimo definido por el vendedor. No se puede ofertar en una subasta propia ni fuera del plazo.
-- El panel personal reúne subastas del vendedor e historial de ofertas del comprador.
-- Los formularios POST están protegidos con CSRF y las contraseñas se guardan mediante hashes.
-- El administrador puede publicar subastas, cargar una galería de imágenes y personalizar sus datos profesionales y SMTP.
-- Los visitantes pueden explorar y abrir vehículos sin iniciar sesión. Para ofertar o contactar al administrador deben registrarse.
-- La sección de subastas en vivo informa que el acceso será por invitación; la transmisión en vivo no está implementada.
+- Solo el administrador crea, edita y publica subastas, y actúa como intermediario entre vendedor y comprador.
+- Quien quiera vender envía sus datos en `/vender`. La solicitud queda en el panel y, si el correo está configurado, también se notifica por correo.
+- Las subastas programadas abren y cierran según sus fechas (UTC). El estado se actualiza al visitar el sitio.
+- La primera oferta puede igualar el precio inicial; las siguientes deben sumar el incremento mínimo.
+- Al cerrar, el panel muestra al ganador y sus datos de contacto; cada cliente ve en su cuenta si ganó.
+- `/calendario` muestra las subastas abiertas y próximas. No hay subastas en vivo.
+- Los formularios POST están protegidos con CSRF y las contraseñas de los usuarios se guardan mediante hashes.
 
-La plataforma no procesa pagos ni adjudica automáticamente un vehículo al cerrar la subasta. Al iniciar con una base vacía, el inventario presenta un mensaje de estado vacío; no se generan anuncios ficticios.
+La plataforma no procesa pagos: el administrador coordina el pago y la entrega con el ganador.
 
 ## Interfaz
 

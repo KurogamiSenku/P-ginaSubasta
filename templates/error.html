@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}No pudimos continuar | A Better Bid{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-panel">
+      <h1>No pudimos continuar</h1>
+      <p>{{ message }}</p>
+      <a class="btn btn-search" href="{{ url_for('auctions.vehicles') }}">Ver vehículos</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -16,13 +16,19 @@
       <h2>Mis ofertas</h2>
       {% if bids %}
       <div class="table-responsive"><table class="table dashboard-table">
-        <thead><tr><th>Vehículo</th><th>Tu oferta</th><th>Oferta actual</th><th></th></tr></thead>
+        <thead><tr><th>Vehículo</th><th>Tu oferta</th><th>Oferta más alta</th><th>Estado</th><th></th></tr></thead>
         <tbody>
           {% for bid in bids %}
           <tr>
             <td>{{ bid.vehicle.title }}</td>
             <td>{{ bid.vehicle.currency or "USD" }} ${{ "{:,.2f}".format(bid.amount) }}</td>
             <td>{{ bid.vehicle.currency or "USD" }} ${{ "{:,.2f}".format(bid.vehicle.current_bid) }}</td>
+            <td>
+              {% set leading = bid.vehicle.leading_bid.id == bid.id %}
+              {% if bid.vehicle.status == "cancelada" %}Subasta cancelada
+              {% elif bid.vehicle.status == "cerrada" %}{{ "Ganaste" if leading else "No ganadora" }}
+              {% else %}{{ "Vas ganando" if leading else "Superada" }}{% endif %}
+            </td>
             <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=bid.vehicle.id) }}">Ver subasta</a></td>
           </tr>
           {% endfor %}

@@ -2674,3 +2674,39 @@ body {
         gap: 24px;
     }
 }
+
+/* Vender mi auto y solicitudes */
+.sell-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 20px 0;
+  padding: 16px;
+  background: #f4f6f8;
+}
+
+.sell-contact strong {
+  flex-basis: 100%;
+}
+
+.request-message {
+  min-width: 220px;
+  max-width: 420px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Las tarjetas del catálogo son horizontales: van una por fila para no cortar el precio */
+.vehicle-grid.finder-vehicle-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.finder-vehicle-grid .vehicle-card-pricing {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  .finder-vehicle-grid .vehicle-card-body {
+    grid-template-columns: minmax(0, 1fr) 130px;
+  }
+}

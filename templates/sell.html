@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Vender mi auto | A Better Bid{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-panel account-panel-wide">
+      <h1>Vender mi auto</h1>
+      <p>Cuéntanos sobre tu vehículo. El administrador se comunica contigo, lo revisa y se encarga de publicar la subasta.</p>
+      {% if professional_settings.contact_email or professional_settings.whatsapp or professional_settings.phone %}
+      <div class="sell-contact">
+        <strong>¿Prefieres escribir directamente?</strong>
+        {% if professional_settings.contact_email %}<a href="mailto:{{ professional_settings.contact_email }}?subject=Quiero%20vender%20mi%20veh%C3%ADculo">{{ professional_settings.contact_email }}</a>{% endif %}
+        {% if professional_settings.whatsapp %}<a href="https://wa.me/{{ professional_settings.whatsapp|select('in', '0123456789')|join }}" target="_blank" rel="noopener">WhatsApp {{ professional_settings.whatsapp }}</a>{% endif %}
+        {% if professional_settings.phone %}<a href="tel:{{ professional_settings.phone }}">Tel. {{ professional_settings.phone }}</a>{% endif %}
+      </div>
+      {% endif %}
+      <form method="post" class="account-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row">
+          <div class="form-group col-sm-6"><label for="name">Nombre completo</label><input class="form-control" id="name" name="name" maxlength="120" autocomplete="name" value="{{ values.name or (current_user.name if current_user else '') }}" required></div>
+          <div class="form-group col-sm-6"><label for="email">Correo electrónico</label><input class="form-control" id="email" name="email" type="email" maxlength="254" autocomplete="email" value="{{ values.email or (current_user.email if current_user else '') }}" required></div>
+          <div class="form-group col-sm-6"><label for="phone">Teléfono o WhatsApp (opcional)</label><input class="form-control" id="phone" name="phone" type="tel" maxlength="40" autocomplete="tel" value="{{ values.phone }}"></div>
+          <div class="form-group col-sm-6"><label for="location">Ubicación del vehículo</label><input class="form-control" id="location" name="location" maxlength="120" value="{{ values.location }}" required></div>
+          <div class="form-group col-sm-6"><label for="make">Marca</label><input class="form-control" id="make" name="make" maxlength="80" value="{{ values.make }}" required></div>
+          <div class="form-group col-sm-6"><label for="model">Modelo</label><input class="form-control" id="model" name="model" maxlength="100" value="{{ values.model }}" required></div>
+          <div class="form-group col-sm-6"><label for="year">Año</label><input class="form-control" id="year" name="year" type="number" min="1886" max="{{ current_year + 1 }}" value="{{ values.year }}" required></div>
+          <div class="form-group col-sm-6"><label for="mileage">Kilometraje (opcional)</label><input class="form-control" id="mileage" name="mileage" type="number" min="0" max="10000000" value="{{ values.mileage }}"></div>
+          <div class="form-group col-xs-12"><label for="message">Detalles del vehículo</label><textarea class="form-control" id="message" name="message" rows="5" maxlength="5000" placeholder="Estado, daños, documentos y precio que esperas" required>{{ values.message }}</textarea></div>
+        </div>
+        <button class="btn btn-search" type="submit">Enviar al administrador</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
