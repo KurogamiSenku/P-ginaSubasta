@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 from sqlalchemy import func, or_, select
@@ -7,10 +8,23 @@ from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required, role_required
 from extensions import db
-from models import Bid, Vehicle
+from models import Bid, User, Vehicle
 from mail_service import send_mail, signed_message_body
 
 auctions = Blueprint("auctions", __name__)
+
+VEHICLE_TYPE_CATEGORIES = [
+    {"name": "Carros", "icon": "car-side.svg", "aliases": ("Automóvil", "Automovil", "Carro", "Carros", "Camioneta", "Camionetas")},
+    {"name": "Tracto Camiones", "icon": "truck.svg", "aliases": ("Tracto camión", "Tracto camion", "Camión", "Camion", "Tracto Camiones")},
+    {"name": "Casas rodantes / RV", "icon": "caravan.svg", "aliases": ("Casa rodante", "Casas rodantes / RV", "RV", "Vehículo recreativo", "Vehiculo recreativo")},
+    {"name": "Motos", "icon": "motorcycle.svg", "aliases": ("Motocicleta", "Moto", "Motos")},
+    {"name": "Autobuses", "icon": "bus-simple.svg", "aliases": ("Autobús", "Autobus", "Bus", "Autobuses")},
+    {"name": "Remolques", "icon": "trailer.svg", "aliases": ("Remolque", "Trailer", "Remolques", "Trailers")},
+    {"name": "Barcos", "icon": "sailboat.svg", "aliases": ("Barco", "Embarcación", "Embarcacion", "Barcos")},
+    {"name": "Motos acuáticas", "icon": "jetski.svg", "aliases": ("Moto acuática", "Moto acuatica", "Jet ski", "Jetski", "Motos acuáticas")},
+    {"name": "Motos de nieve", "icon": "snowmobile.svg", "aliases": ("Moto de nieve", "Motonieve", "Snowmobile", "Motos de nieve")},
+    {"name": "Maquinaria", "icon": "tractor.svg", "aliases": ("Maquinaria", "Equipo pesado", "Maquinaria pesada")},
+]
 
 
 def utc_now():
@@ -45,6 +59,12 @@ def find_vehicles(
     year_to=None,
     location=None,
     state=None,
+    primary_damage=None,
+    title_status=None,
+    condition_status=None,
+    mileage_from=None,
+    mileage_to=None,
+    sort=None,
 ):
     now = utc_now()
     query = Vehicle.query.filter(
@@ -91,7 +111,19 @@ def find_vehicles(
             or_(*(Vehicle.body_style.ilike(alias) for alias in aliases))
         )
     if vehicle_type:
-        query = query.filter(Vehicle.vehicle_type.ilike(vehicle_type))
+        category = next(
+            (
+                item
+                for item in VEHICLE_TYPE_CATEGORIES
+                if item["name"].casefold() == vehicle_type.casefold()
+                or any(alias.casefold() == vehicle_type.casefold() for alias in item["aliases"])
+            ),
+            None,
+        )
+        type_aliases = category["aliases"] if category else (vehicle_type,)
+        query = query.filter(
+            or_(*(Vehicle.vehicle_type.ilike(alias) for alias in type_aliases))
+        )
     if year_from:
         try:
             query = query.filter(Vehicle.year >= int(year_from))
@@ -106,7 +138,34 @@ def find_vehicles(
         query = query.filter(Vehicle.location.ilike(f"%{location}%"))
     if state:
         query = query.filter(Vehicle.location.ilike(f"%, {state}%"))
-    query = query.order_by(Vehicle.auction_ends_at.asc())
+    if primary_damage:
+        query = query.filter(Vehicle.primary_damage.ilike(primary_damage))
+    if title_status:
+        query = query.filter(Vehicle.title_status.ilike(title_status))
+    if condition_status:
+        query = query.filter(Vehicle.condition_status.ilike(condition_status))
+    if mileage_from:
+        try:
+            query = query.filter(Vehicle.mileage >= int(mileage_from))
+        except (TypeError, ValueError):
+            pass
+    if mileage_to:
+        try:
+            query = query.filter(Vehicle.mileage <= int(mileage_to))
+        except (TypeError, ValueError):
+            pass
+
+    sort_options = {
+        "year_desc": Vehicle.year.desc(),
+        "year_asc": Vehicle.year.asc(),
+        "mileage_asc": Vehicle.mileage.asc(),
+        "mileage_desc": Vehicle.mileage.desc(),
+        "bid_asc": Vehicle.current_bid.asc(),
+        "bid_desc": Vehicle.current_bid.desc(),
+        "ending_soon": Vehicle.auction_ends_at.asc(),
+        "newest": Vehicle.created_at.desc(),
+    }
+    query = query.order_by(sort_options.get(sort, Vehicle.auction_ends_at.asc()))
     if limit is not None:
         query = query.limit(limit)
     return query.all()
@@ -223,7 +282,7 @@ def index():
         "land rover": "landrover",
         "lexus": "lexus",
         "mazda": "mazda",
-        "mercedes-benz": "mercedes",
+        "mercedes-benz": "mercedesbenz",
         "mini": "mini",
         "mitsubishi": "mitsubishi",
         "nissan": "nissan",
@@ -233,7 +292,86 @@ def index():
         "tesla": "tesla",
         "toyota": "toyota",
         "volkswagen": "volkswagen",
+        "isuzu": "isuzu",
+        "jaguar": "jaguar",
+        "lincoln": "lincoln",
+        "mclaren": "mclaren",
+        "mclaren automotive": "mclaren",
+        "rolls royce": "rollsroyce",
+        "rolls-royce": "rollsroyce",
+        "alfa romeo": "alfaromeo",
+        "aston martin": "astonmartin",
+        "maserati": "maserati",
+        "peterbilt": "peterbilt",
+        "freightliner": "freightliner",
+        "harley-davidson": "harleydavidson",
+        "ducati": "ducati",
+        "ktm": "ktm",
+        "rivian": "rivian",
+        "lotus": "lotus",
+        "smart": "smart",
+        "suzuki": "suzuki",
+        "genesis": "genesis",
+        "fiat": "fiat",
+        "pontiac": "pontiac",
+        "mercury": "mercury",
+        "saturn": "saturn",
+        "plymouth": "plymouth",
+        "kenworth": "kenworth",
+        "airstream": "airstream",
     }
+    brand_logo_dir = Path(__file__).resolve().parent / "static" / "images" / "brands"
+    make_logo_slugs = {
+        make: slug
+        for make, slug in make_logo_slugs.items()
+        if (brand_logo_dir / f"{slug}.svg").is_file()
+    }
+    make_counts = {
+        item["name"].casefold(): item["count"]
+        for item in counts_by(Vehicle.make, 100)
+    }
+    featured_makes = [
+        "Chevrolet", "Ford", "Toyota", "BMW", "Mercedes-Benz", "Audi",
+        "Nissan", "Honda", "Dodge", "Porsche", "Jeep", "Cadillac",
+        "Tesla", "Acura", "Hyundai", "Volkswagen", "GMC", "Land Rover",
+        "Mazda", "Infiniti", "Subaru", "KIA", "Bentley", "RAM",
+    ]
+    makes = [
+        {"name": name, "count": make_counts.get(name.casefold(), 0)}
+        for name in featured_makes
+        if name.casefold() in make_logo_slugs
+    ]
+    more_make_names = [
+        "Alfa Romeo", "Aston Martin", "Ferrari", "Fiat", "Genesis", "Jaguar",
+        "Lamborghini", "Lincoln", "Lotus", "Maserati", "McLaren Automotive",
+        "Mercury", "MINI", "Plymouth", "Pontiac", "Rolls Royce", "Saturn",
+        "Smart", "Suzuki",
+    ]
+    additional_makes = [
+        {"name": name, "count": make_counts.get(name.casefold(), 0)}
+        for name in more_make_names
+    ]
+    raw_vehicle_types = counts_by(Vehicle.vehicle_type, 100)
+    vehicle_types = []
+    for category in VEHICLE_TYPE_CATEGORIES:
+        aliases = {alias.casefold() for alias in category["aliases"]}
+        matching_types = [
+            item for item in raw_vehicle_types if item["name"].strip().casefold() in aliases
+        ]
+        filter_type = matching_types[0]["name"] if matching_types else category["name"]
+        vehicle_types.append({
+            "name": category["name"],
+            "icon": category["icon"],
+            "filter_type": filter_type,
+            "count": sum(item["count"] for item in matching_types),
+        })
+    popular_models = counts_by(Vehicle.model, 24)
+    active_vehicle_count = Vehicle.query.filter(
+        Vehicle.status == "activa",
+        Vehicle.auction_starts_at <= now,
+        Vehicle.auction_ends_at > now,
+    ).count()
+    registered_user_count = User.query.count()
 
     return render_template(
         "index.html",
@@ -241,11 +379,16 @@ def index():
         search=search,
         upcoming_auctions=upcoming_auctions,
         body_styles=body_styles,
-        makes=counts_by(Vehicle.make, 24),
-        vehicle_types=counts_by(Vehicle.vehicle_type, 12),
+        makes=makes,
+        additional_makes=additional_makes,
+        vehicle_types=vehicle_types,
         location_counts=location_counts,
         state_counts=state_counts[:24],
         make_logo_slugs=make_logo_slugs,
+        popular_models=popular_models,
+        active_vehicle_count=active_vehicle_count,
+        upcoming_auction_count=len(upcoming_auctions),
+        registered_user_count=registered_user_count,
     )
 
 
@@ -260,6 +403,12 @@ def vehicles():
     year_to = request.args.get("year_to", "").strip()
     location = request.args.get("location", "").strip()
     state = request.args.get("state", "").strip()
+    primary_damage = request.args.get("damage", "").strip()
+    title_status = request.args.get("title_status", "").strip()
+    condition_status = request.args.get("condition", "").strip()
+    mileage_from = request.args.get("mileage_from", "").strip()
+    mileage_to = request.args.get("mileage_to", "").strip()
+    sort = request.args.get("sort", "").strip()
     vehicles = find_vehicles(
         search,
         make=make or None,
@@ -270,6 +419,12 @@ def vehicles():
         year_to=year_to or None,
         location=location or None,
         state=state or None,
+        primary_damage=primary_damage or None,
+        title_status=title_status or None,
+        condition_status=condition_status or None,
+        mileage_from=mileage_from or None,
+        mileage_to=mileage_to or None,
+        sort=sort or None,
     )
     return render_template(
         "vehicles.html",
@@ -283,12 +438,31 @@ def vehicles():
         year_to=year_to,
         location=location,
         state=state,
+        primary_damage=primary_damage,
+        title_status=title_status,
+        condition_status=condition_status,
+        mileage_from=mileage_from,
+        mileage_to=mileage_to,
+        sort=sort,
     )
 
 
 @auctions.get("/subastas-en-vivo")
 def live_auctions():
-    return render_template("live_auctions.html")
+    now = utc_now()
+    live_vehicles = (
+        Vehicle.query.filter(
+            Vehicle.status == "activa",
+            Vehicle.auction_starts_at <= now,
+            Vehicle.auction_ends_at > now,
+            Vehicle.review_status == "approved",
+        )
+        .options(selectinload(Vehicle.images))
+        .order_by(Vehicle.auction_ends_at.asc())
+        .limit(12)
+        .all()
+    )
+    return render_template("live_auctions.html", live_vehicles=live_vehicles)
 
 
 @auctions.get("/informacion/<slug>")

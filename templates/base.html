@@ -8,13 +8,16 @@
   <title>{% block title %}A Better Bid | Subastas de vehículos{% endblock %}</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.3.7/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=header-hero-2">
   {% block head %}{% endblock %}
 </head>
 <body>
   <header class="site-header">
     <div class="header-top">
       <div class="header-inner">
+        <button type="button" class="header-more" data-header-drawer aria-expanded="false" aria-controls="header-drawer" aria-label="Abrir menú principal">
+          <span></span><span></span><span></span>
+        </button>
         <button type="button" class="mobile-menu" data-toggle="collapse" data-target="#main-navigation" aria-controls="main-navigation" aria-expanded="false" aria-label="Abrir navegación">
           <span></span><span></span><span></span>
         </button>
@@ -28,13 +31,20 @@
             <span class="glyphicon glyphicon-search" aria-hidden="true"></span>
           </button>
         </form>
-        <div class="header-actions">
-          {% if professional_settings and (professional_settings.phone or professional_settings.contact_email) %}
-          <div class="header-contact">
-            {% if professional_settings.phone %}<a href="tel:{{ professional_settings.phone }}"><span class="glyphicon glyphicon-earphone"></span>{{ professional_settings.phone }}</a>{% endif %}
-            {% if professional_settings.contact_email %}<a href="mailto:{{ professional_settings.contact_email }}"><span class="glyphicon glyphicon-envelope"></span>{{ professional_settings.contact_email }}</a>{% endif %}
+        <div class="header-help nav-dropdown">
+          <button type="button" class="nav-dropdown-toggle header-utility-toggle" aria-expanded="false">
+            <span data-i18n="help">¿Necesita ayuda?</span>
+            <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
+          </button>
+          <div class="nav-dropdown-menu header-help-menu">
+            <strong>Servicio al cliente</strong>
+            <span class="help-hours">Lunes a viernes · 8:00 a. m. a 5:00 p. m.</span>
+            {% if professional_settings and professional_settings.phone %}<a href="tel:{{ professional_settings.phone }}"><span class="glyphicon glyphicon-earphone" aria-hidden="true"></span> {{ professional_settings.phone }}</a>{% endif %}
+            {% if professional_settings and professional_settings.contact_email %}<a href="mailto:{{ professional_settings.contact_email }}"><span class="glyphicon glyphicon-envelope" aria-hidden="true"></span> Correo electrónico</a>{% endif %}
+            <a href="{{ url_for('auctions.informacion', slug='accesibilidad') }}">Centro de soporte y preguntas frecuentes</a>
           </div>
-          {% endif %}
+        </div>
+        <div class="header-actions">
           {% if current_user %}
             <a class="header-login" href="{{ url_for('auctions.dashboard') }}">Mi cuenta</a>
             {% if current_user.role == "admin" or current_user.is_admin %}
@@ -56,33 +66,117 @@
     <div class="header-bottom">
       <div class="header-inner">
         <nav class="collapse main-navigation" id="main-navigation" aria-label="Navegación principal">
-          <a href="{{ url_for('auctions.index') }}">Página de inicio</a>
+          <a href="{{ url_for('auctions.index') }}" data-i18n="home">Página de inicio</a>
+          <a class="mobile-support-link" href="{{ url_for('auctions.informacion', slug='accesibilidad') }}" data-i18n="help">¿Necesita ayuda?</a>
           <div class="nav-dropdown">
             <button type="button" class="nav-dropdown-toggle" aria-expanded="false">
-              Buscador de autos
+              <span data-i18n="finder">Buscador de autos</span>
               <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
             </button>
-            <div class="nav-dropdown-menu">
-              <a href="{{ url_for('auctions.vehicles') }}">Todos los vehículos</a>
-              <a href="{{ url_for('auctions.vehicles', type='Automóvil') }}">Carros</a>
-              <a href="{{ url_for('auctions.vehicles', type='Tracto camión') }}">Camiones</a>
-              <a href="{{ url_for('auctions.vehicles', type='Motocicleta') }}">Motos</a>
-              <a href="{{ url_for('auctions.vehicles', type='Barco') }}">Barcos</a>
-              <a href="{{ url_for('auctions.vehicles', type='Moto acuática') }}">Motos acuáticas</a>
+            <div class="nav-dropdown-menu finder-mega-menu">
+              <div class="finder-mega-links">
+                <a class="finder-category active" data-finder-panel="featured" href="{{ url_for('auctions.vehicles') }}">Destacado <span class="glyphicon glyphicon-chevron-right"></span></a>
+                <a class="finder-category" data-finder-panel="brands" href="{{ url_for('auctions.index') }}#marcas">Marcas <span class="glyphicon glyphicon-chevron-right"></span></a>
+                <a class="finder-category" data-finder-panel="body" href="{{ url_for('auctions.index') }}#carrocerias">Estilos de carrocería <span class="glyphicon glyphicon-chevron-right"></span></a>
+                <a class="finder-category" data-finder-panel="types" href="{{ url_for('auctions.index') }}#tipos">Tipos de vehículos <span class="glyphicon glyphicon-chevron-right"></span></a>
+                <a class="finder-category" data-finder-panel="damage" href="{{ url_for('auctions.vehicles') }}">Tipos de daños <span class="glyphicon glyphicon-chevron-right"></span></a>
+              </div>
+              <div class="finder-mega-panels">
+                <div class="finder-mega-panel active" data-finder-panel-content="featured">
+                  <a href="{{ url_for('auctions.vehicles') }}?sort=bid_asc">Cómpralo ahora</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Autos con Título Limpio</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Venta de autos donados</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Autos Eléctricos</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Autos Híbridos</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Autos Clásicos</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Muscle Cars</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Autos Exóticos</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Coches embargados</a>
+                  <a href="{{ url_for('auctions.vehicles') }}">Autos Recuperados de Robo</a>
+                </div>
+                <div class="finder-mega-panel finder-brand-grid" data-finder-panel-content="brands">
+                  {% set nav_makes = ["Chevrolet","Ford","Toyota","BMW","Mercedes-Benz","Audi","Nissan","Honda","Dodge","Porsche","JEEP","Cadillac","Tesla","Acura","Hyundai","Volkswagen","GMC","Land Rover","Mazda","Infiniti","Subaru","KIA","Bentley","RAM","Lamborghini","Ferrari","Aston Martin","Harley-Davidson","Airstream","Smart","Alfa Romeo","Kenworth","Peterbilt","Freightliner","Rivian","McLaren","Maserati","Lexus","Lotus","Plymouth","Isuzu","Suzuki","KTM","Rolls Royce","Saturn","Ducati","Ver todas las marcas"] %}
+                  {% for make_name in nav_makes %}
+                  {% if make_name == "Ver todas las marcas" %}
+                  <a class="finder-all-makes" href="{{ url_for('auctions.index') }}#marcas">{{ make_name }}</a>
+                  {% else %}
+                  <a href="{{ url_for('auctions.vehicles', make=make_name) }}">{{ make_name }}</a>
+                  {% endif %}
+                  {% endfor %}
+                </div>
+                <div class="finder-mega-panel" data-finder-panel-content="body">
+                  {% for body in ["SUV","Pickup","Coupé","Cabrio","Hatchback","Miniván","Vagón","Cargo Van","Limusina","Cuatrimotos / ATV"] %}
+                  <a href="{{ url_for('auctions.vehicles', body_style=body) }}">{{ body }}</a>
+                  {% endfor %}
+                  <a class="finder-all-makes" href="{{ url_for('auctions.index') }}#carrocerias">Ver todas las carrocerías</a>
+                </div>
+                <div class="finder-mega-panel" data-finder-panel-content="types">
+                  {% for type_name in ["Automóvil","Tracto Camiones","Casas rodantes / RV","Motocicleta","Autobuses","Remolques","Barco","Moto acuática","Moto de nieve","Maquinaria"] %}
+                  {% set labels = {"Automóvil":"Carros","Tracto Camiones":"Tracto Camiones","Casas rodantes / RV":"Casas rodantes / RV","Motocicleta":"Motos","Autobuses":"Autobuses","Remolques":"Remolques","Barco":"Barcos","Moto acuática":"Motos acuáticas","Moto de nieve":"Motos de nieve","Maquinaria":"Maquinaria"} %}
+                  <a href="{{ url_for('auctions.vehicles', type=type_name) }}">{{ labels[type_name] }}</a>
+                  {% endfor %}
+                </div>
+                <div class="finder-mega-panel" data-finder-panel-content="damage">
+                  {% for damage in ["Daños por granizo","Daños por inundaciones de agua","Riesgo biológico/Daños químicos","Daños vandalicos","Daños quemados","Daños en el motor quemado","Coche rayado","VIN perdido/alterado"] %}
+                  <a href="{{ url_for('auctions.vehicles', damage=damage) }}">{{ damage }}</a>
+                  {% endfor %}
+                </div>
+              </div>
             </div>
           </div>
           <div class="nav-dropdown">
             <button type="button" class="nav-dropdown-toggle" aria-expanded="false">
-              Subastas
+              <span data-i18n="auctions">Subastas</span>
               <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
             </button>
-            <div class="nav-dropdown-menu">
-              <a href="{{ url_for('auctions.live_auctions') }}">Subastas en vivo</a>
-              <a href="{{ url_for('auctions.index') }}#proximas-subastas">Próximas subastas</a>
-              <a href="{{ url_for('auctions.vehicles') }}#inventario">Vehículos disponibles</a>
+            <div class="nav-dropdown-menu auctions-mega-menu">
+              <div>
+                <a href="{{ url_for('auctions.index') }}#proximas-subastas">Próximas Subastas de Autos</a>
+                <a href="{{ url_for('auctions.live_auctions') }}">Calendario de subastas</a>
+                <a href="{{ url_for('auctions.live_auctions') }}">Subastas de coches de hoy</a>
+                <a class="auction-flyout-link" href="{{ url_for('auctions.vehicles') }}">Ubicaciones de Subastas de Automóviles <span class="glyphicon glyphicon-chevron-right"></span></a>
+              </div>
+              <div>
+                {% for state in ["California","Florida","Tejas","Nueva York","Colorado","Michigan","Washington","Louisiana","Minnesota","Carolina del Norte","Ohio","Oregón","Carolina del Sur","Tennesse","Todas las subastas en Estados Unidos","Todas las subastas en Canadá","Todas las subastas por ciudades"] %}
+                <a href="{{ url_for('auctions.vehicles', state=state) }}">{{ state }}</a>
+                {% endfor %}
+              </div>
             </div>
           </div>
-          <a href="{{ url_for('auctions.index') }}#como-funciona">Cómo funciona</a>
+          <div class="nav-dropdown">
+            <button type="button" class="nav-dropdown-toggle" aria-expanded="false"><span data-i18n="how_to_buy">Cómo comprar</span><span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></button>
+            <div class="nav-dropdown-menu how-buy-menu">
+              <a href="{{ url_for('auctions.index') }}#como-funciona">Guía de Introducción</a>
+              <a href="{{ url_for('auctions.informacion', slug='accesibilidad') }}#preguntas">Guías de video</a>
+              <a href="{{ url_for('auctions.index') }}#preguntas-frecuentes">FAQ</a>
+              <a href="{{ url_for('auctions.informacion', slug='accesibilidad') }}#chat">Chat en vivo</a>
+              <a href="{{ url_for('auctions.informacion', slug='terminos') }}">Calculadora de cargos</a>
+              <a href="{{ url_for('auctions.informacion', slug='privacidad') }}">Blog</a>
+            </div>
+          </div>
+          {% if professional_settings and professional_settings.contact_email %}
+          <a href="mailto:{{ professional_settings.contact_email }}?subject=Quiero%20vender%20mi%20veh%C3%ADculo" data-i18n="sell">Vender mi auto</a>
+          {% endif %}
+          <div class="header-utilities">
+            <div class="nav-dropdown header-utility-dropdown">
+              <button type="button" class="nav-dropdown-toggle header-utility-toggle" aria-expanded="false"><span aria-hidden="true">⌖</span> <span>Su localización</span> <strong data-location-label>USA</strong><span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></button>
+              <div class="nav-dropdown-menu header-location-menu">
+                <strong>Configura tu ubicación</strong>
+                <label for="location-country">País</label>
+                <select id="location-country"><option value="USA">Estados Unidos</option><option value="Canadá">Canadá</option><option value="Colombia">Colombia</option></select>
+                <label for="location-postal">Código postal</label>
+                <input id="location-postal" type="text" maxlength="12" placeholder="ZIP / código postal">
+                <button type="button" class="location-save" data-location-save>Guardar ubicación</button>
+              </div>
+            </div>
+            <div class="nav-dropdown header-utility-dropdown language-dropdown">
+              <button type="button" class="nav-dropdown-toggle header-utility-toggle" aria-expanded="false"><span data-language-flag aria-hidden="true">🇪🇸</span> <span data-language-label>Español</span><span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></button>
+              <div class="nav-dropdown-menu language-menu">
+                <button type="button" data-language="es">🇪🇸 Español</button>
+                <button type="button" data-language="en">🇺🇸 English</button>
+              </div>
+            </div>
+          </div>
         </nav>
       </div>
     </div>
@@ -115,6 +209,12 @@
         <a href="{{ url_for('auctions.index') }}#proximas-subastas">Calendario de subastas</a>
       </div>
       <div>
+        <h2>Acerca de las subastas</h2>
+        <a href="{{ url_for('auctions.index') }}#como-funciona">Cómo participar</a>
+        <a href="{{ url_for('auctions.index') }}#preguntas-frecuentes">Preguntas frecuentes</a>
+        <a href="{{ url_for('auctions.informacion', slug='accesibilidad') }}">Centro de soporte</a>
+      </div>
+      <div>
         <h2>Buscador de vehículos</h2>
         <a href="{{ url_for('auctions.vehicles') }}">Todos los vehículos</a>
         <a href="{{ url_for('auctions.vehicles', type='Automóvil') }}">Carros</a>
@@ -140,8 +240,56 @@
         {% if professional_settings and professional_settings.contact_email %}<a href="mailto:{{ professional_settings.contact_email }}">{{ professional_settings.contact_email }}</a>{% endif %}
       </div>
     </div>
-    <div class="container footer-bottom"><span>&copy; {{ current_year }} A Better Bid</span></div>
+    <div class="container footer-bottom">
+      <span>&copy; {{ current_year }} A Better Bid. Todos los derechos reservados.</span>
+      <div class="footer-social" aria-label="Redes sociales">
+        <a href="#" aria-label="Facebook">f</a>
+        <a href="#" aria-label="Instagram">◎</a>
+        <a href="#" aria-label="YouTube">▶</a>
+        <a href="#" aria-label="Pinterest">p</a>
+        <a href="#" aria-label="LinkedIn">in</a>
+      </div>
+    </div>
   </footer>
+  <button type="button" class="back-to-top" data-back-to-top aria-label="Volver arriba">
+    <span class="glyphicon glyphicon-chevron-up" aria-hidden="true"></span>
+  </button>
+
+  <div class="header-drawer-backdrop" data-header-drawer-backdrop></div>
+  <aside class="header-drawer" id="header-drawer" aria-hidden="true">
+    <button type="button" class="header-drawer-close" data-header-drawer-close aria-label="Cerrar menú">&times;</button>
+    <nav aria-label="Menú completo">
+      <a href="{{ url_for('auctions.index') }}">Página de inicio</a>
+      <div class="drawer-section">
+        <strong>Buscador de autos <span aria-hidden="true">›</span></strong>
+        <a href="{{ url_for('auctions.vehicles') }}">Todos los vehículos</a>
+        <a href="{{ url_for('auctions.index') }}#marcas">Marcas</a>
+        <a href="{{ url_for('auctions.index') }}#carrocerias">Estilos de carrocería</a>
+        <a href="{{ url_for('auctions.index') }}#tipos">Tipos de vehículos</a>
+      </div>
+      <div class="drawer-section">
+        <strong>Subastas <span aria-hidden="true">›</span></strong>
+        <a href="{{ url_for('auctions.live_auctions') }}">Subastas en vivo</a>
+        <a href="{{ url_for('auctions.index') }}#proximas-subastas">Próximas subastas</a>
+        <a href="{{ url_for('auctions.index') }}#ubicaciones">Subastas por ubicación</a>
+      </div>
+      <div class="drawer-section">
+        <strong>Cómo comprar <span aria-hidden="true">›</span></strong>
+        <a href="{{ url_for('auctions.index') }}#como-funciona">Guía de introducción</a>
+        <a href="{{ url_for('auctions.index') }}#preguntas-frecuentes">FAQ</a>
+        <a href="{{ url_for('auctions.informacion', slug='terminos') }}">Calculadora de cargos</a>
+      </div>
+      <a href="{{ url_for('auctions.vehicles') }}">Vender mi auto</a>
+      <div class="drawer-support">
+        <strong>Servicio al cliente</strong>
+        <span>8 a. m. - 5 p. m. EST</span>
+        {% if professional_settings and professional_settings.phone %}<a href="tel:{{ professional_settings.phone }}">{{ professional_settings.phone }}</a>{% endif %}
+        <a href="{{ url_for('auctions.informacion', slug='accesibilidad') }}">Centro de ayuda</a>
+        <strong>Su Localización <b data-location-label>USA</b></strong>
+        <strong>Idioma <span data-language-label>Español</span></strong>
+      </div>
+    </nav>
+  </aside>
 
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@3.3.7/dist/js/bootstrap.min.js"></script>

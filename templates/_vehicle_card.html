@@ -3,6 +3,7 @@
   <div class="vehicle-image">
     <img class="vehicle-photo" src="{{ vehicle.image_url }}" alt="Fotografía de {{ vehicle.title }}">
     <span class="vehicle-status">Subasta activa</span>
+    {% if vehicle.images|length > 1 %}<span class="vehicle-photo-count"><span class="glyphicon glyphicon-camera" aria-hidden="true"></span> {{ vehicle.images|length + 1 }}</span>{% endif %}
   </div>
   {% else %}
   <div class="vehicle-image vehicle-image-placeholder">
@@ -13,17 +14,16 @@
   <a class="vehicle-card-body vehicle-card-link" href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">
     <p class="vehicle-year">{{ vehicle.year }} &middot; {{ vehicle.location }}</p>
     <h3>{{ vehicle.title }}</h3>
-    <div class="vehicle-details">
-      <span><span class="glyphicon glyphicon-dashboard" aria-hidden="true"></span> {{ "{:,}".format(vehicle.mileage) }} mi</span>
-      <span class="vehicle-bid-label">Oferta actual</span>
+    <dl class="vehicle-card-specs">
+      <div><dt>Daño</dt><dd>{{ vehicle.primary_damage or "Sin confirmar" }}</dd></div>
+      <div><dt>Estado del título</dt><dd>{{ vehicle.title_status or "Por confirmar" }}</dd></div>
+      <div><dt>Kilometraje</dt><dd>{{ "{:,}".format(vehicle.mileage) }} mi</dd></div>
+      <div><dt>Ubicación</dt><dd>{{ vehicle.location }}</dd></div>
+    </dl>
+    <div class="vehicle-card-pricing">
+      <div><span>Oferta actual</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.current_bid) }}</strong></div>
+      <div><span>Cómpralo ahora</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format((vehicle.current_bid or 0) * 2) }}</strong></div>
     </div>
-    <div class="vehicle-card-footer">
-      <strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.current_bid) }}</strong>
-      {% if vehicle.auction_ends_at %}
-      <span>Finaliza {{ vehicle.auction_ends_at.strftime("%d/%m, %H:%M") }}</span>
-      {% else %}
-      <span>Abierta para ofertas</span>
-      {% endif %}
-    </div>
+    <span class="vehicle-card-button">Oferta ahora</span>
   </a>
 </article>

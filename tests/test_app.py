@@ -153,10 +153,15 @@ class MarketplaceRoleTests(unittest.TestCase):
 
         self.assertEqual(self.client.get("/").status_code, 200)
         self.assertIn("Próximas Subastas de Autos Cerca de Ti", page)
-        self.assertIn("Por estilo de carrocería", page)
-        self.assertIn("Por marca", page)
-        self.assertIn("Por tipo de vehículo", page)
-        self.assertIn("Preguntas frecuentes sobre subastas", page)
+        self.assertIn("Oferta en Autos por Estilo de Carrocería", page)
+        self.assertIn("Oferta en Autos por Marca", page)
+        self.assertIn("Oferta por Tipo de Vehículo", page)
+        self.assertIn("Preguntas Frecuentes sobre la Compra de Autos de Subasta", page)
+        self.assertIn("Subastas de Autos de Salvamento", page)
+        self.assertIn("Subastas de Autos por Estado", page)
+        self.assertIn("Subastas de Vehículos por Ciudad", page)
+        self.assertIn("Modelos populares", page)
+        self.assertIn("Centro de Soporte", page)
         self.assertIn(scheduled.location, page)
         self.assertIn("auction-card-image", page)
         self.assertIn(scheduled.image_url, page)
@@ -199,6 +204,28 @@ class MarketplaceRoleTests(unittest.TestCase):
             "Honda Civic LX",
             self.client.get("/vehiculos?q=LOT-1001").get_data(as_text=True),
         )
+
+    def test_advanced_inventory_filters_and_sorting(self):
+        vehicle = self.create_vehicle()
+        vehicle.primary_damage = "Frontal"
+        vehicle.title_status = "Salvamento"
+        vehicle.condition_status = "Reparable"
+        vehicle.mileage = 42000
+        vehicle.year = 2021
+        vehicle.current_bid = 2500
+        db.session.commit()
+
+        damaged = self.client.get("/vehiculos?damage=Frontal").get_data(as_text=True)
+        titled = self.client.get("/vehiculos?title_status=Salvamento").get_data(as_text=True)
+        conditioned = self.client.get("/vehiculos?condition=Reparable").get_data(as_text=True)
+        mileage = self.client.get("/vehiculos?mileage_from=40000&mileage_to=50000").get_data(as_text=True)
+        sorted_page = self.client.get("/vehiculos?sort=bid_asc").get_data(as_text=True)
+
+        self.assertIn("Honda Civic LX", damaged)
+        self.assertIn("Honda Civic LX", titled)
+        self.assertIn("Honda Civic LX", conditioned)
+        self.assertIn("Honda Civic LX", mileage)
+        self.assertIn("Honda Civic LX", sorted_page)
 
     def test_location_filters_and_information_pages(self):
         vehicle = self.create_vehicle()
@@ -468,11 +495,12 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertEqual(user.role, "admin")
         self.assertTrue(user.is_admin)
 
-    def test_live_auction_page_states_invitation_only(self):
+    def test_live_auction_page_shows_live_inventory(self):
         response = self.client.get("/subastas-en-vivo")
         page = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Acceso por invitación", page)
+        self.assertIn("Subastas virtuales abiertas", page)
+        self.assertIn("Subastas en vivo", page)
 
     def test_contact_route_requires_login(self):
         vehicle = self.create_vehicle()

@@ -13,30 +13,37 @@
 
         <div class="home-hero-text">
 
-            <h1>Subastas de Carros en Línea</h1>
+            <div class="home-hero-pills" aria-label="Categorías destacadas">
+                <a href="{{ url_for('auctions.vehicles', type='Automóvil') }}" data-i18n="cars">Carros</a>
+                <a href="{{ url_for('auctions.vehicles', type='Tracto camión') }}" data-i18n="trucks">Tracto camiones</a>
+                <a href="{{ url_for('auctions.vehicles', type='Casa rodante') }}" data-i18n="rvs">Casas rodantes / RV</a>
+                <a href="{{ url_for('auctions.vehicles', type='Motocicleta') }}" data-i18n="motorcycles">Motos</a>
+                <a href="{{ url_for('auctions.vehicles', type='Barco') }}" data-i18n="boats">Barcos</a>
+            </div>
 
-            <p>
+            <h1 data-i18n="hero_title">Subastas de Carros en Línea</h1>
+
+            <p data-i18n="hero_copy">
                 Más de 300,000 autos reparables, destrozados
                 y de salvamento a la venta.
                 Más de 150 subastas semanales en vivo
                 abiertas al público.
             </p>
 
-            <a class="home-hero-link"
-               href="{{ url_for('auctions.live_auctions') }}">
-                Explorar subastas
-                <span aria-hidden="true">→</span>
-            </a>
+            <div class="home-hero-actions">
+                <a class="home-hero-link" href="{{ url_for('auctions.live_auctions') }}" data-i18n="hero_live">Subastas en vivo</a>
+                <a class="home-hero-secondary" href="#como-funciona" data-i18n="hero_how">Cómo funciona</a>
+            </div>
 
         </div>
 
         <div class="home-search-panel">
 
             <div class="home-search-heading">
-                <strong>Buscador de autos de subasta</strong>
+                    <strong data-i18n="hero_search">Buscador de autos de subasta</strong>
 
                 <a href="{{ url_for('auctions.vehicles') }}">
-                    Búsqueda avanzada
+                    <span data-i18n="advanced_search">Búsqueda avanzada</span>
                 </a>
             </div>
 
@@ -291,13 +298,13 @@
 </section>
 
 <!-- CARROCERÍAS -->
-<section class="home-section" id="explorar">
+<section class="home-section" id="carrocerias">
 
     <div class="container">
 
         <div class="home-section-heading">
 
-            <h2>Por estilo de carrocería</h2>
+            <h2>Oferta en Autos por Estilo de Carrocería</h2>
 
             <a href="{{ url_for('auctions.vehicles') }}">
                 Ver todas las carrocerías →
@@ -334,7 +341,7 @@
 
                 <strong>{{ item.name }}</strong>
 
-                <span>{{ item.count }}</span>
+                <span>{{ "{:,}".format(item.count) }}</span>
 
             </a>
 
@@ -347,13 +354,13 @@
 </section>
 
 <!-- MARCAS -->
-<section class="home-section home-section-gray">
+<section class="home-section home-section-gray" id="marcas">
 
     <div class="container">
 
         <div class="home-section-heading">
 
-            <h2>Por marca</h2>
+            <h2>Oferta en Autos por Marca</h2>
 
             <a href="{{ url_for('auctions.vehicles') }}">
                 Ver todas las marcas →
@@ -374,7 +381,7 @@
 
                     {% if logo_slug %}
 
-                    <img src="https://cdn.simpleicons.org/{{ logo_slug }}/223957"
+                    <img src="{{ url_for('static', filename='images/brands/' ~ logo_slug ~ '.svg') }}"
                          alt=""
                          loading="lazy"
                          onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
@@ -391,7 +398,7 @@
 
                 <strong>{{ item.name }}</strong>
 
-                <span>{{ item.count }}</span>
+                <span>{{ "{:,}".format(item.count) }}</span>
 
             </a>
 
@@ -399,18 +406,26 @@
 
         </div>
 
+        {% if additional_makes %}
+        <div class="home-additional-brands" aria-label="Más marcas">
+            {% for item in additional_makes %}
+            <a href="{{ url_for('auctions.vehicles', make=item.name) }}">{{ item.name }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
     </div>
 
 </section>
 
 <!-- TIPOS DE VEHÍCULOS -->
-<section class="home-section">
+<section class="home-section" id="tipos">
 
     <div class="container">
 
         <div class="home-section-heading">
 
-            <h2>Por tipo de vehículo</h2>
+            <h2>Oferta por Tipo de Vehículo</h2>
 
             <a href="{{ url_for('auctions.vehicles') }}">
                 Ver todos los tipos →
@@ -423,15 +438,16 @@
             {% for item in vehicle_types %}
 
             <a class="home-type"
-               href="{{ url_for('auctions.vehicles', type=item.name) }}">
+               href="{{ url_for('auctions.vehicles', type=item.filter_type) }}">
 
                 <div class="home-type-icon">
-                    <span class="glyphicon glyphicon-road"
-                          aria-hidden="true"></span>
+                    <img src="{{ url_for('static', filename='images/vehicle-types/' ~ item.icon) }}"
+                         alt=""
+                         loading="lazy">
                 </div>
 
                 <strong>{{ item.name }}</strong>
-                <span>{{ item.count }}</span>
+                <span>{{ "{:,}".format(item.count) }}</span>
 
             </a>
 
@@ -491,6 +507,36 @@
 
 </section>
 
+<!-- MODALIDADES DE OFERTA -->
+<section class="home-section home-bidding-modes">
+    <div class="container">
+        <div class="home-section-heading home-heading-centered">
+            <h2>Cómo hacer una oferta en autos en las subastas de A Better Bid</h2>
+        </div>
+        <p class="home-bidding-intro">
+            Experimente la emoción de nuestra subasta de automóviles en línea haciendo ofertas en tiempo real,
+            realizando ofertas preliminares previas a la subasta o comprando vehículos al instante.
+        </p>
+        <div class="home-bidding-grid">
+            <article>
+                <span class="glyphicon glyphicon-bullhorn" aria-hidden="true"></span>
+                <h3>Oferta en vivo</h3>
+                <p>Participa en las subastas virtuales en curso y compite contra otros postores en tiempo real.</p>
+            </article>
+            <article>
+                <span class="glyphicon glyphicon-time" aria-hidden="true"></span>
+                <h3>Oferta preliminar</h3>
+                <p>Coloca una preoferta antes de la subasta en vivo si no puedes participar durante el evento.</p>
+            </article>
+            <article>
+                <span class="glyphicon glyphicon-shopping-cart" aria-hidden="true"></span>
+                <h3>Cómpralo ahora</h3>
+                <p>Evita la subasta y compra al instante un vehículo disponible con precio fijo.</p>
+            </article>
+        </div>
+    </div>
+</section>
+
 <!-- PREGUNTAS FRECUENTES -->
 <section class="home-section"
          id="preguntas-frecuentes">
@@ -499,54 +545,74 @@
 
         <div class="home-section-heading home-heading-centered">
             <h2>
-                Preguntas frecuentes sobre subastas
+                Preguntas Frecuentes sobre la Compra de Autos de Subasta
             </h2>
         </div>
 
         <div class="home-faq">
 
-            <details>
-                <summary>¿Cómo funcionan las subastas?</summary>
+            <details open>
+                <summary>¿Qué es la subasta A Better Bid y cómo funciona?</summary>
                 <p>
-                    Puedes explorar los vehículos publicados,
-                    consultar sus características y participar
-                    en las subastas habilitadas.
+                    Es una plataforma para encontrar vehículos en venta, hacer ofertas y ganar subastas en línea.
+                    Puedes explorar autos con títulos limpios, reparables y de salvamento, además de motos,
+                    camiones y otros vehículos disponibles.
                 </p>
             </details>
 
-            <details>
-                <summary>¿Necesito registrarme?</summary>
+            <details open>
+                <summary>¿Necesito una licencia de comerciante para participar?</summary>
                 <p>
-                    Puedes consultar el inventario sin registrarte.
-                    Para realizar ofertas necesitas una cuenta.
+                    No. Las personas interesadas pueden crear una cuenta y participar en el inventario
+                    abierto al público, aunque cada cuenta debe cumplir las reglas de la subasta.
                 </p>
             </details>
 
-            <details>
-                <summary>¿Puedo revisar un vehículo antes de ofertar?</summary>
+            <details open>
+                <summary>¿Qué tipos de vehículos puedo encontrar?</summary>
                 <p>
-                    Puedes consultar sus fotografías,
-                    descripción, kilometraje y demás
-                    información publicada.
+                    Puedes buscar automóviles, camiones, motocicletas, vehículos recreativos, remolques,
+                    botes, motos acuáticas y maquinaria disponible en el inventario.
                 </p>
             </details>
 
-            <details>
+            <details open>
+                <summary>¿Cómo hago ofertas en las subastas?</summary>
+                <p>
+                    Crea una cuenta gratuita, revisa el vehículo y realiza una oferta igual o superior
+                    al mínimo indicado. Las ofertas se actualizan según el incremento configurado.
+                </p>
+            </details>
+
+            <details open>
+                <summary>¿Puedo ver los vehículos antes de hacer una oferta?</summary>
+                <p>
+                    Puedes consultar fotografías, descripción, kilometraje y demás información publicada.
+                    Se recomienda revisar cuidadosamente estos datos y, cuando esté disponible,
+                    coordinar una inspección con el administrador.
+                </p>
+            </details>
+
+            <details open>
                 <summary>¿Cómo funcionan las subastas en vivo?</summary>
                 <p>
-                    Actualmente el acceso a las subastas
-                    en vivo está sujeto a invitación
-                    del administrador.
+                    Las subastas habilitadas se realizan 100% en línea. Para participar, registra una cuenta
+                    y revisa los plazos y condiciones de cada vehículo.
                 </p>
             </details>
 
+        </div>
+
+        <div class="home-support-link">
+            <span>¿No encuentras tu pregunta?</span>
+            <a href="{{ url_for('auctions.informacion', slug='accesibilidad') }}">Visita nuestro Centro de Soporte →</a>
         </div>
 
     </div>
 
 </section>
 
-<!-- UBICACIONES -->
+<!-- SUBASTAS DE AUTOS DE SALVAMENTO -->
 <section class="home-section home-section-gray"
          id="ubicaciones">
 
@@ -556,18 +622,14 @@
 
             <div>
 
-                <h2>Subastas de Vehículos por Ciudad</h2>
+                <h2>Subastas de Autos de Salvamento</h2>
 
                 {% if location_counts %}
-
-                    {% for item in location_counts %}
-
-                    <a href="{{ url_for('auctions.vehicles', location=item.name) }}">
-                        <span>{{ item.name }}</span>
-                        <strong>{{ item.count }}</strong>
-                    </a>
-
+                    <div class="home-link-columns home-link-columns-three">
+                    {% for item in location_counts[:36] %}
+                    <a href="{{ url_for('auctions.vehicles', location=item.name) }}"><span>{{ item.name }}</span><strong>{{ item.count }}</strong></a>
                     {% endfor %}
+                    </div>
 
                 {% else %}
 
@@ -579,22 +641,18 @@
 
             <div>
 
-                <h2>Subastas de Vehículos por Estado</h2>
+                <h2>Subastas de Vehículos por Ciudad</h2>
 
-                {% if state_counts %}
-
-                    {% for item in state_counts %}
-
-                    <a href="{{ url_for('auctions.vehicles', state=item.name) }}">
-                        <span>{{ item.name }}</span>
-                        <strong>{{ item.count }}</strong>
-                    </a>
-
+                {% if location_counts %}
+                    <div class="home-link-columns home-link-columns-three">
+                    {% for item in location_counts[:24] %}
+                    <a href="{{ url_for('auctions.vehicles', location=item.name) }}"><span>{{ item.name }}</span><strong>{{ item.count }}</strong></a>
                     {% endfor %}
+                    </div>
 
                 {% else %}
 
-                    <p>No hay estados disponibles por el momento.</p>
+                    <p>No hay ciudades disponibles por el momento.</p>
 
                 {% endif %}
 
@@ -606,34 +664,56 @@
 
 </section>
 
+<!-- ESTADOS Y MODELOS -->
+<section class="home-section">
+    <div class="container home-location-and-models">
+        <div>
+            <h2>Subastas de Autos por Estado</h2>
+            <div class="home-link-columns home-link-columns-three">
+                {% for item in state_counts %}
+                <a href="{{ url_for('auctions.vehicles', state=item.name) }}">
+                    <span>{{ item.name }}</span><strong>{{ item.count }}</strong>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        <div>
+            <h2>Modelos populares</h2>
+            <div class="home-link-columns home-link-columns-three">
+                {% for item in popular_models %}
+                <a href="{{ url_for('auctions.vehicles', model=item.name) }}">
+                    <span>{{ item.name }}</span><strong>{{ item.count }}</strong>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
 <!-- REGISTRO -->
 <section class="home-register-section">
-
-    <div class="container">
-
-        <h2>¿Listo para encontrar tu próximo vehículo?</h2>
-
-        <p>
-            Explora las oportunidades disponibles
-            y participa en nuestras subastas.
-        </p>
-
-        {% if current_user %}
-
-            <a href="{{ url_for('auctions.vehicles') }}">
-                Explorar vehículos
-            </a>
-
-        {% else %}
-
-            <a href="{{ url_for('auth.register') }}">
-                Regístrate gratis
-            </a>
-
-        {% endif %}
-
+    <div class="container home-register-layout">
+        <div class="home-register-copy">
+            <h2>Únete a A Better Bid GRATIS</h2>
+            <p>Oferta en autos en las subastas de autos en vivo.</p>
+            <div class="home-register-steps">
+                <article><strong>1</strong><div><h3>Registrarse</h3><p>Únete gratis para acceder al inventario y comenzar a ofertar.</p></div></article>
+                <article><strong>2</strong><div><h3>Buscar</h3><p>Explora el catálogo y encuentra el vehículo que buscas.</p></div></article>
+                <article><strong>3</strong><div><h3>Ofertar</h3><p>Participa en una subasta 100% en línea.</p></div></article>
+            </div>
+        </div>
+        <div class="home-register-card">
+            <h3>¡Regístrate gratis!</h3>
+            {% if current_user %}
+            <a class="home-register-card-button" href="{{ url_for('auctions.vehicles') }}">Explorar vehículos</a>
+            {% else %}
+            <div class="home-register-options">
+                <a href="{{ url_for('auth.register') }}">Crear cuenta con correo electrónico</a>
+            </div>
+            <p>¿Ya eres miembro? <a href="{{ url_for('auth.login') }}">Entrar</a></p>
+            {% endif %}
+        </div>
     </div>
-
 </section>
 
 {% endblock %}
