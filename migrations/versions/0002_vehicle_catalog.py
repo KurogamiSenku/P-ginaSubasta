@@ -15,72 +15,48 @@ depends_on = None
 
 
 def upgrade():
-    bind = op.get_bind()
-    is_sqlite = bind.dialect.name == "sqlite"
-
-    op.add_column("vehicles", sa.Column("vin", sa.String(length=17), nullable=True))
-    op.add_column(
-        "vehicles", sa.Column("lot_number", sa.String(length=64), nullable=True)
-    )
-    op.add_column(
-        "vehicles", sa.Column("vehicle_type", sa.String(length=40), nullable=True)
-    )
-    op.add_column(
-        "vehicles", sa.Column("body_style", sa.String(length=40), nullable=True)
-    )
-    op.add_column(
-        "vehicles", sa.Column("primary_damage", sa.String(length=60), nullable=True)
-    )
-    op.add_column("vehicles", sa.Column("damage_notes", sa.Text(), nullable=True))
-    op.add_column(
-        "vehicles", sa.Column("condition_status", sa.String(length=30), nullable=True)
-    )
-    op.add_column(
-        "vehicles", sa.Column("title_status", sa.String(length=30), nullable=True)
-    )
-    op.add_column(
-        "vehicles", sa.Column("currency", sa.String(length=3), nullable=True)
-    )
-    op.add_column(
-        "vehicles", sa.Column("mileage_unit", sa.String(length=8), nullable=True)
-    )
-    op.add_column(
-        "vehicles",
+    columns = (
+        sa.Column("vin", sa.String(length=17), nullable=True),
+        sa.Column("lot_number", sa.String(length=64), nullable=True),
+        sa.Column("vehicle_type", sa.String(length=40), nullable=True),
+        sa.Column("body_style", sa.String(length=40), nullable=True),
+        sa.Column("primary_damage", sa.String(length=60), nullable=True),
+        sa.Column("damage_notes", sa.Text(), nullable=True),
+        sa.Column("condition_status", sa.String(length=30), nullable=True),
+        sa.Column("title_status", sa.String(length=30), nullable=True),
+        sa.Column("currency", sa.String(length=3), nullable=True),
+        sa.Column("mileage_unit", sa.String(length=8), nullable=True),
+        sa.Column("auction_starts_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
-            "auction_starts_at", sa.DateTime(timezone=True), nullable=True
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
         ),
     )
-    if is_sqlite:
-        op.add_column(
-            "vehicles",
-            sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
-        )
-        op.execute(
-            sa.text(
-                "UPDATE vehicles SET created_at = CURRENT_TIMESTAMP "
-                "WHERE created_at IS NULL"
+    auction_window_check = (
+        "auction_starts_at IS NULL OR auction_ends_at IS NULL "
+        "OR auction_starts_at < auction_ends_at"
+    )
+    if op.get_bind().dialect.name == "sqlite":
+        with op.batch_alter_table("vehicles", recreate="always") as batch_op:
+            for column in columns:
+                batch_op.add_column(column)
+            batch_op.create_check_constraint(
+                "ck_vehicle_auction_window", auction_window_check
             )
-        )
+            batch_op.create_index("ix_vehicles_vin", ["vin"], unique=True)
+            batch_op.create_index("ix_vehicles_lot_number", ["lot_number"])
+            batch_op.create_index("ix_vehicles_created_at", ["created_at"])
     else:
-        op.add_column(
-            "vehicles",
-            sa.Column(
-                "created_at",
-                sa.DateTime(timezone=True),
-                nullable=False,
-                server_default=sa.func.now(),
-            ),
-        )
-    if not is_sqlite:
+        for column in columns:
+            op.add_column("vehicles", column)
         op.create_check_constraint(
-            "ck_vehicle_auction_window",
-            "vehicles",
-            "auction_starts_at IS NULL OR auction_ends_at IS NULL "
-            "OR auction_starts_at < auction_ends_at",
+            "ck_vehicle_auction_window", "vehicles", auction_window_check
         )
-    op.create_index("ix_vehicles_vin", "vehicles", ["vin"], unique=True)
-    op.create_index("ix_vehicles_lot_number", "vehicles", ["lot_number"])
-    op.create_index("ix_vehicles_created_at", "vehicles", ["created_at"])
+        op.create_index("ix_vehicles_vin", "vehicles", ["vin"], unique=True)
+        op.create_index("ix_vehicles_lot_number", "vehicles", ["lot_number"])
+        op.create_index("ix_vehicles_created_at", "vehicles", ["created_at"])
 
 
 def downgrade():

@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Table,
     create_engine,
     inspect,
+    false,
     select,
 )
 
@@ -38,7 +40,7 @@ class MarketplaceMigrationTests(unittest.TestCase):
             database_path = os.path.join(temp_dir, "new.sqlite")
             app, result = self.run_upgrade(database_path)
             try:
-                self.assertEqual(result.exit_code, 0, result.output)
+                self.assertEqual(result.exit_code, 0, f"{result.output}\n{result.exception!r}")
                 engine = create_engine(
                     "sqlite:///" + database_path.replace("\\", "/")
                 )
@@ -47,14 +49,22 @@ class MarketplaceMigrationTests(unittest.TestCase):
                     column["name"]
                     for column in inspect(engine).get_columns("vehicles")
                 }
+                user_columns = {
+                    column["name"]
+                    for column in inspect(engine).get_columns("users")
+                }
                 engine.dispose()
 
                 self.assertTrue({"users", "vehicles", "bids"}.issubset(tables))
                 self.assertTrue(
-                    {"seller_id", "minimum_increment", "review_status"}.issubset(
+                    {
+                        "seller_id", "minimum_increment", "review_status",
+                        "vin", "lot_number", "auction_starts_at", "currency",
+                    }.issubset(
                         vehicle_columns
                     )
                 )
+                self.assertIn("role", user_columns)
             finally:
                 with app.app_context():
                     db.engine.dispose()
@@ -107,7 +117,7 @@ class MarketplaceMigrationTests(unittest.TestCase):
 
             app, result = self.run_upgrade(database_path)
             try:
-                self.assertEqual(result.exit_code, 0, result.output)
+                self.assertEqual(result.exit_code, 0, f"{result.output}\n{result.exception!r}")
                 engine = create_engine(database_uri)
                 with engine.connect() as connection:
                     migrated_vehicle = connection.execute(
@@ -119,8 +129,52 @@ class MarketplaceMigrationTests(unittest.TestCase):
                 engine.dispose()
 
                 self.assertEqual(migrated_vehicle.title, "Existing vehicle")
-                self.assertEqual(migrated_vehicle.status, "active")
+                self.assertEqual(migrated_vehicle.status, "activa")
                 self.assertEqual(review_status, "approved")
+            finally:
+                with app.app_context():
+                    db.engine.dispose()
+
+    def test_migration_backfills_persisted_roles_from_legacy_is_admin(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = os.path.join(temp_dir, "roles.sqlite")
+            database_uri = "sqlite:///" + database_path.replace("\\", "/")
+            engine = create_engine(database_uri)
+            metadata = MetaData()
+            users = Table(
+                "users",
+                metadata,
+                Column("id", Integer, primary_key=True),
+                Column("name", String(120), nullable=False),
+                Column("email", String(254), nullable=False),
+                Column("password_hash", String(256), nullable=False),
+                Column("is_admin", Boolean(), nullable=False, server_default=false()),
+                Column("created_at", DateTime(timezone=True), nullable=False),
+            )
+            metadata.create_all(engine)
+            with engine.begin() as connection:
+                connection.execute(
+                    users.insert(),
+                    [
+                        {"id": 1, "name": "Legacy admin", "email": "admin@example.com", "password_hash": "hash", "is_admin": True, "created_at": datetime(2024, 1, 1)},
+                        {"id": 2, "name": "Legacy client", "email": "client@example.com", "password_hash": "hash", "is_admin": False, "created_at": datetime(2024, 1, 1)},
+                    ],
+                )
+            engine.dispose()
+
+            app, result = self.run_upgrade(database_path)
+            try:
+                self.assertEqual(result.exit_code, 0, result.output)
+                engine = create_engine(database_uri)
+                with engine.connect() as connection:
+                    roles = connection.exec_driver_sql(
+                        "SELECT email, role FROM users ORDER BY id"
+                    ).all()
+                engine.dispose()
+                self.assertEqual(
+                    roles,
+                    [("admin@example.com", "admin"), ("client@example.com", "client")],
+                )
             finally:
                 with app.app_context():
                     db.engine.dispose()

@@ -30,7 +30,7 @@
           <span class="help-link">¿Necesita ayuda?</span>
           {% if current_user %}
             <a class="header-login" href="{{ url_for('auctions.dashboard') }}">Mi cuenta</a>
-            {% if current_user.is_admin %}
+            {% if current_user.role == "admin" or current_user.is_admin %}
               <a class="header-register" href="{{ url_for('admin.dashboard') }}">Administración</a>
             {% else %}
               <form class="header-logout" action="{{ url_for('auth.logout') }}" method="post">

@@ -5,50 +5,90 @@
 {% block content %}
 <section class="listing-page">
   <div class="container">
-    <div class="listing-heading">
-      <span class="eyebrow eyebrow-dark">PANEL DE CONTROL</span>
-      <h1>Administración</h1>
-      <p>Revisa publicaciones pendientes y consulta las cuentas registradas.</p>
+    <div class="account-heading">
+      <div>
+        <span class="eyebrow eyebrow-dark">PANEL DE CONTROL</span>
+        <h1>Administración</h1>
+        <p>Gestiona subastas, vehículos, imágenes y roles de usuario.</p>
+      </div>
+      <a class="btn btn-search" href="{{ url_for('admin.create_auction') }}">Crear subasta <span aria-hidden="true">&rarr;</span></a>
     </div>
+
     <section class="dashboard-section">
-      <h2>Subastas pendientes de revisión <span class="history-count">{{ vehicles|length }}</span></h2>
+      <h2>Subastas <span class="history-count">{{ vehicles|length }}</span></h2>
       {% if vehicles %}
       <div class="table-responsive"><table class="table dashboard-table">
-        <thead><tr><th>Vehículo</th><th>Vendedor</th><th>Oferta inicial</th><th>Revisar</th></tr></thead>
+        <thead><tr><th>Vehículo</th><th>Estado</th><th>Oferta actual</th><th>Fechas (UTC)</th><th>Acciones</th></tr></thead>
         <tbody>
           {% for vehicle in vehicles %}
           <tr>
             <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">{{ vehicle.title }}</a></td>
-            <td>{{ vehicle.seller.name if vehicle.seller else "Cuenta anterior" }}</td>
-            <td>${{ "{:,.2f}".format(vehicle.current_bid) }}</td>
-            <td class="review-actions">
-              <form action="{{ url_for('admin.review_vehicle', vehicle_id=vehicle.id, action='aprobar') }}" method="post">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn btn-success btn-xs" type="submit">Aprobar</button>
-              </form>
-              <form action="{{ url_for('admin.review_vehicle', vehicle_id=vehicle.id, action='rechazar') }}" method="post">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn btn-default btn-xs" type="submit">Rechazar</button>
-              </form>
+            <td>{{ vehicle.status }}</td>
+            <td>{{ vehicle.currency or "USD" }} ${{ "{:,.2f}".format(vehicle.current_bid) }}</td>
+            <td>
+              {% if vehicle.auction_starts_at %}Abre {{ vehicle.auction_starts_at.strftime("%Y-%m-%d %H:%M") }}{% endif %}
+              {% if vehicle.auction_ends_at %}<br>Cierra {{ vehicle.auction_ends_at.strftime("%Y-%m-%d %H:%M") }}{% endif %}
+            </td>
+            <td>
+              <div class="review-actions">
+                <a class="btn btn-default btn-xs" href="{{ url_for('admin.edit_auction', vehicle_id=vehicle.id) }}">Editar</a>
+                {% if vehicle.status == "borrador" %}
+                <form action="{{ url_for('admin.transition_auction', vehicle_id=vehicle.id) }}" method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="programada">
+                  <button class="btn btn-default btn-xs" type="submit">Programar</button>
+                </form>
+                {% elif vehicle.status == "programada" %}
+                <form action="{{ url_for('admin.transition_auction', vehicle_id=vehicle.id) }}" method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="activa">
+                  <button class="btn btn-success btn-xs" type="submit">Publicar</button>
+                </form>
+                {% elif vehicle.status == "activa" %}
+                <form action="{{ url_for('admin.transition_auction', vehicle_id=vehicle.id) }}" method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="cerrada">
+                  <button class="btn btn-default btn-xs" type="submit">Cerrar</button>
+                </form>
+                {% endif %}
+                {% if vehicle.status not in ("cerrada", "cancelada") %}
+                <form action="{{ url_for('admin.transition_auction', vehicle_id=vehicle.id) }}" method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="cancelada">
+                  <button class="btn btn-warning btn-xs" type="submit">Cancelar</button>
+                </form>
+                {% endif %}
+                <form action="{{ url_for('admin.delete_auction', vehicle_id=vehicle.id) }}" method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-danger btn-xs" type="submit" onclick="return confirm('La eliminación también borrará el historial de ofertas. ¿Deseas continuar?')">Eliminar</button>
+                </form>
+              </div>
             </td>
           </tr>
           {% endfor %}
         </tbody>
       </table></div>
       {% else %}
-      <div class="empty-state"><p>No hay subastas pendientes de revisión.</p></div>
+      <div class="empty-state"><p>Aún no hay subastas. Crea un borrador para empezar.</p></div>
       {% endif %}
     </section>
+
     <section class="dashboard-section">
-      <h2>Cuentas registradas</h2>
+      <h2>Cuentas y roles</h2>
       <div class="table-responsive"><table class="table dashboard-table">
-        <thead><tr><th>Nombre</th><th>Correo</th><th>Tipo</th><th>Registro</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Registro</th><th>Actualizar rol</th></tr></thead>
         <tbody>
           {% for user in users %}
           <tr>
             <td>{{ user.name }}</td><td>{{ user.email }}</td>
-            <td>{{ "Administrador" if user.is_admin else "Comprador y vendedor" }}</td>
+            <td>{{ "Administrador" if user.role == "admin" else "Cliente" }}</td>
             <td>{{ user.created_at.strftime("%Y-%m-%d") }}</td>
+            <td>
+              <form action="{{ url_for('admin.update_user_role', user_id=user.id) }}" method="post" class="role-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="role" aria-label="Rol de {{ user.email }}">
+                  <option value="client" {% if user.role == "client" %}selected{% endif %}>Cliente</option>
+                  <option value="admin" {% if user.role == "admin" %}selected{% endif %}>Administrador</option>
+                </select>
+                <button class="btn btn-default btn-xs" type="submit">Guardar</button>
+              </form>
+            </td>
           </tr>
           {% endfor %}
         </tbody>

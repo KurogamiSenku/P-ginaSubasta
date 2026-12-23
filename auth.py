@@ -70,7 +70,7 @@ def login():
                 and not parsed_destination.netloc
             ):
                 return redirect(destination)
-            endpoint = "admin.dashboard" if user.is_admin else "auctions.dashboard"
+            endpoint = "admin.dashboard" if user.role == "admin" else "auctions.dashboard"
             return redirect(url_for(endpoint))
 
     return render_template("auth/login.html")

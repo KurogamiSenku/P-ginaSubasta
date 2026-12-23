@@ -9,35 +9,9 @@
       <div>
         <span class="eyebrow eyebrow-dark">TU ESPACIO EN A BETTER BID</span>
         <h1>Hola, {{ current_user.name }}</h1>
-        <p>Desde aquí puedes gestionar tus publicaciones y revisar tus ofertas.</p>
+        <p>Desde aquí puedes revisar tus ofertas y el estado de las subastas.</p>
       </div>
-      <a class="btn btn-search" href="{{ url_for('auctions.create_vehicle') }}">Publicar un vehículo <span aria-hidden="true">&rarr;</span></a>
     </div>
-    <section class="dashboard-section">
-      <h2>Mis subastas</h2>
-      {% if vehicles %}
-      <div class="table-responsive"><table class="table dashboard-table">
-        <thead><tr><th>Vehículo</th><th>Estado</th><th>Oferta actual</th><th></th></tr></thead>
-        <tbody>
-          {% for vehicle in vehicles %}
-          <tr>
-            <td>{{ vehicle.title }}</td>
-            <td>
-              {% if vehicle.review_status == "pending" %}En revisión
-              {% elif vehicle.review_status == "rejected" %}Rechazada
-              {% elif vehicle.status == "active" %}Publicada
-              {% else %}{{ vehicle.status }}{% endif %}
-            </td>
-            <td>${{ "{:,.2f}".format(vehicle.current_bid) }}</td>
-            <td>{% if vehicle.review_status == "approved" %}<a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">Ver subasta</a>{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table></div>
-      {% else %}
-      <div class="empty-state"><p>Aún no has publicado vehículos.</p></div>
-      {% endif %}
-    </section>
     <section class="dashboard-section">
       <h2>Mis ofertas</h2>
       {% if bids %}
@@ -47,8 +21,8 @@
           {% for bid in bids %}
           <tr>
             <td>{{ bid.vehicle.title }}</td>
-            <td>${{ "{:,.2f}".format(bid.amount) }}</td>
-            <td>${{ "{:,.2f}".format(bid.vehicle.current_bid) }}</td>
+            <td>{{ bid.vehicle.currency or "USD" }} ${{ "{:,.2f}".format(bid.amount) }}</td>
+            <td>{{ bid.vehicle.currency or "USD" }} ${{ "{:,.2f}".format(bid.vehicle.current_bid) }}</td>
             <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=bid.vehicle.id) }}">Ver subasta</a></td>
           </tr>
           {% endfor %}

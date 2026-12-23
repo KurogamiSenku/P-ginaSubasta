@@ -18,7 +18,7 @@
       <span class="vehicle-bid-label">Oferta actual</span>
     </div>
     <div class="vehicle-card-footer">
-      <strong>${{ "{:,.0f}".format(vehicle.current_bid) }}</strong>
+      <strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.current_bid) }}</strong>
       {% if vehicle.auction_ends_at %}
       <span>Finaliza {{ vehicle.auction_ends_at.strftime("%d/%m, %H:%M") }}</span>
       {% else %}
