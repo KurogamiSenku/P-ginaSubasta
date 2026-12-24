@@ -40,12 +40,22 @@ body {
 }
 
 .header-logo {
+    display: inline-flex;
+    align-items: center;
     flex: 0 0 auto;
     color: white;
     font-size: 19px;
     line-height: 1;
     white-space: nowrap;
     text-decoration: none;
+}
+
+.copart-broker-badge {
+    display: block;
+    width: 112px;
+    height: 40px;
+    margin-left: 10px;
+    object-fit: contain;
 }
 
 .header-logo strong {
@@ -2278,6 +2288,12 @@ body {
         font-size: 17px;
     }
 
+    .copart-broker-badge {
+        width: 102px;
+        height: 36px;
+        margin-left: 8px;
+    }
+
     .header-actions {
         grid-column: 3;
         grid-row: 1;
@@ -3514,6 +3530,12 @@ body {
 
   .header-logo {
     font-size: 16px;
+  }
+
+  .copart-broker-badge {
+    width: 86px;
+    height: 30px;
+    margin-left: 6px;
   }
 }
 
