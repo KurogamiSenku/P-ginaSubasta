@@ -71,6 +71,7 @@ def send_mail(to_email, subject, heading, paragraphs, details=(), quote=None, re
 
     settings = get_admin_settings()
     text, html = render_mail(heading, paragraphs, details, quote)
+    phase = "preparar mensaje"
     try:
         message = EmailMessage()
         message["From"] = formataddr((settings.display_name, connection["sender"]))
@@ -85,15 +86,19 @@ def send_mail(to_email, subject, heading, paragraphs, details=(), quote=None, re
         message.add_alternative(html, subtype="html")
 
         context = ssl.create_default_context()
+        phase = "abrir conexión SMTP/TLS"
         if connection["port"] == 465:
             server = smtplib.SMTP_SSL(connection["host"], 465, timeout=15, context=context)
         else:
             server = smtplib.SMTP(connection["host"], connection["port"], timeout=15)
         with server:
             if connection["port"] != 465 and connection["use_tls"]:
+                phase = "negociar STARTTLS"
                 server.starttls(context=context)
             if connection["user"]:
+                phase = "autenticar con SMTP"
                 server.login(connection["user"], connection["password"])
+            phase = "entregar mensaje"
             server.send_message(message)
     except smtplib.SMTPAuthenticationError:
         current_app.logger.error("El servidor de correo rechazó el usuario o la contraseña.")
@@ -106,8 +111,8 @@ def send_mail(to_email, subject, heading, paragraphs, details=(), quote=None, re
     except smtplib.SMTPRecipientsRefused:
         return False, "El servidor rechazó la dirección del destinatario."
     except (smtplib.SMTPException, OSError, ValueError) as exc:
-        current_app.logger.error("No se pudo enviar el correo: %s", exc)
-        return False, "No se pudo conectar con el servidor de correo. Revisa el servidor y el puerto."
+        current_app.logger.error("Falló correo durante '%s': %s", phase, exc)
+        return False, f"Falló el correo durante: {phase}. Revisa el registro de Flask."
     return True, None
 
 
