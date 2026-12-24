@@ -12,7 +12,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from auctions import VEHICLE_OPTIONS, VEHICLE_TYPE_CATEGORIES, as_utc, to_local
 from auth_utils import login_required, role_required
 from extensions import db
-from mail_service import render_mail, send_mail
+from mail_service import gmail_password_problem, render_mail, send_mail
 from models import AdminSettings, ContactRequest, User, Vehicle, VehicleImage
 from werkzeug.utils import secure_filename
 
@@ -548,6 +548,10 @@ def settings():
         admin_settings.smtp_use_tls = request.form.get("smtp_use_tls") == "1"
         db.session.commit()
         flash("Configuración profesional guardada.", "success")
+        if (smtp_host or "").lower() == "smtp.gmail.com" and admin_settings.smtp_password:
+            problem = gmail_password_problem(admin_settings.smtp_password)
+            if problem:
+                flash(problem, "error")
         return redirect(url_for("admin.settings"))
 
     return render_template("admin/settings.html", settings=admin_settings)

@@ -98,6 +98,8 @@ En **Administración → Datos y correo** se configuran la firma y la conexión.
 
 Para Gmail: activa la verificación en dos pasos, crea una contraseña de aplicación en https://myaccount.google.com/apppasswords, pulsa **Completar datos de Gmail**, pega la contraseña y guarda. Usa **Enviarme un correo de prueba** para confirmar.
 
+Usa el correo nuevo como **usuario SMTP** y como **correo de contacto**. Gmail exige una contraseña de aplicación de 16 caracteres; no la contraseña normal. Si el correo de contacto se deja vacío, la aplicación lo completa con el usuario SMTP al guardar.
+
 La contraseña guardada en el panel queda en la base de datos. En producción es preferible dejar ese campo vacío y definir `MAIL_PASSWORD` como variable de entorno.
 
 ## Interfaz

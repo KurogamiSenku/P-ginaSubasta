@@ -4,7 +4,7 @@ from io import BytesIO
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
-from smtplib import SMTPAuthenticationError
+from smtplib import SMTPAuthenticationError, SMTPNotSupportedError, SMTPServerDisconnected
 from unittest.mock import patch
 
 from app import create_app
@@ -770,6 +770,35 @@ class MarketplaceRoleTests(unittest.TestCase):
             self.assertIn("Gerente de ventas", body)
             self.assertIn("300 111 2233", body)
         self.assertNotIn("<b>¿Tiene", to_client.get_body(("html",)).get_content())
+
+    def test_login_failures_explain_their_cause(self):
+        self.configure_gmail(smtp_user="\u202acuenta@gmail.com\u200b", smtp_password="abcd\u00a0efgh ijkl\u200bmnop")
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        cases = (
+            (SMTPServerDisconnected("closed"), "puerto 465"),
+            (SMTPNotSupportedError("no auth"), "puerto 587"),
+            (UnicodeEncodeError("ascii", "ñ", 0, 1, "x"), "carácter no permitido"),
+            (SMTPAuthenticationError(535, b"no"), "contraseña de aplicación de 16 letras"),
+        )
+        for error, text in cases:
+            with patch("mail_service.smtplib.SMTP") as smtp:
+                smtp.return_value.login.side_effect = error
+                page = self.client.post("/admin/configuracion/probar", follow_redirects=True)
+            self.assertIn(text, page.get_data(as_text=True))
+            smtp.return_value.login.assert_called_with("cuenta@gmail.com", "abcdefghijklmnop")
+
+    def test_saving_a_regular_gmail_password_shows_a_warning(self):
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        form = {
+            "display_name": "Equipo", "smtp_host": "smtp.gmail.com", "smtp_port": "587",
+            "smtp_user": "cuenta@gmail.com", "smtp_password": "MiClave123*",
+        }
+        url = "/admin/configuracion"
+        page = self.client.post(url, data=form, follow_redirects=True).get_data(as_text=True)
+        self.assertIn("tiene 11 caracteres", page)
+        form["smtp_password"] = "abcd efgh ijkl mnop"
+        page = self.client.post(url, data=form, follow_redirects=True).get_data(as_text=True)
+        self.assertNotIn("caracteres y las de aplicación", page)
 
     def test_admin_answers_a_request_by_mail(self):
         self.configure_gmail()

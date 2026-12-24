@@ -1,6 +1,7 @@
 import smtplib
 import ssl
 import threading
+import unicodedata
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
@@ -24,18 +25,38 @@ def get_admin_settings():
     return settings
 
 
+def _clean(value):
+    """Quita espacios y caracteres invisibles que se cuelan al copiar y pegar."""
+    return "".join(
+        char
+        for char in value or ""
+        if not char.isspace() and unicodedata.category(char) not in {"Cc", "Cf"}
+    )
+
+
+def gmail_password_problem(password):
+    """Google siempre entrega contraseñas de aplicación de 16 letras."""
+    password = _clean(password)
+    if len(password) == 16 and password.isascii() and password.isalnum():
+        return None
+    return (
+        f"La contraseña guardada tiene {len(password)} caracteres y las de aplicación de "
+        "Google tienen 16 letras. Revisa que no sea la contraseña normal de la cuenta."
+    )
+
+
 def _connection():
     """Une los datos del panel con las variables de entorno y ajusta los de Gmail."""
     settings = get_admin_settings()
     config = current_app.config
-    host = (settings.smtp_host or config.get("MAIL_HOST") or "").strip().lower()
-    user = settings.smtp_user or config.get("MAIL_USERNAME")
+    host = _clean(settings.smtp_host or config.get("MAIL_HOST")).lower()
+    user = _clean(settings.smtp_user or config.get("MAIL_USERNAME"))
     password = settings.smtp_password or config.get("MAIL_PASSWORD") or ""
     sender = settings.contact_email or config.get("MAIL_FROM") or user
     is_gmail = host == "smtp.gmail.com"
     if is_gmail:
         # Google muestra la contraseña de aplicación en grupos separados por espacios.
-        password = "".join(password.split())
+        password = _clean(password)
         # Gmail envía desde la cuenta autenticada; el correo de contacto recibe las respuestas.
         sender = user or sender
     return {
@@ -108,11 +129,29 @@ def send_mail(to_email, subject, heading, paragraphs, details=(), quote=None, re
                 "no la contraseña normal de la cuenta."
             )
         return False, "El servidor de correo rechazó el usuario o la contraseña."
+    except smtplib.SMTPNotSupportedError as exc:
+        current_app.logger.error("Falló correo durante '%s': %s", phase, exc)
+        return False, (
+            "El servidor no permite iniciar sesión con esta configuración. Para Gmail usa "
+            "smtp.gmail.com, puerto 587 y la conexión segura (STARTTLS) activada."
+        )
+    except UnicodeEncodeError as exc:
+        current_app.logger.error("Falló correo durante '%s': %s", phase, exc)
+        return False, (
+            "El usuario, la contraseña o la dirección tienen un carácter no permitido, como "
+            "una tilde o una ñ. Escríbelos de nuevo."
+        )
+    except (smtplib.SMTPServerDisconnected, TimeoutError) as exc:
+        current_app.logger.error("Falló correo durante '%s': %s", phase, exc)
+        return False, (
+            f"El servidor cerró la conexión o no respondió al {phase}. Prueba con el puerto 465 "
+            "y revisa si un antivirus, una VPN o la red bloquean el correo."
+        )
     except smtplib.SMTPRecipientsRefused:
         return False, "El servidor rechazó la dirección del destinatario."
     except (smtplib.SMTPException, OSError, ValueError) as exc:
         current_app.logger.error("Falló correo durante '%s': %s", phase, exc)
-        return False, f"Falló el correo durante: {phase}. Revisa el registro de Flask."
+        return False, f"Falló el correo al {phase}. Revisa el registro de Flask."
     return True, None
 
 
