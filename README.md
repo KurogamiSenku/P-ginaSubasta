@@ -92,6 +92,14 @@ También puedes usar `.env.example` como referencia para las variables de entorn
 
 La plataforma no procesa pagos: el administrador coordina el pago y la entrega con el ganador.
 
+## Correo
+
+En **Administración → Datos y correo** se configuran la firma y la conexión. Los clientes reciben confirmaciones con firma, y el administrador puede responder cada solicitud desde el panel.
+
+Para Gmail: activa la verificación en dos pasos, crea una contraseña de aplicación en https://myaccount.google.com/apppasswords, pulsa **Completar datos de Gmail**, pega la contraseña y guarda. Usa **Enviarme un correo de prueba** para confirmar.
+
+La contraseña guardada en el panel queda en la base de datos. En producción es preferible dejar ese campo vacío y definir `MAIL_PASSWORD` como variable de entorno.
+
 ## Interfaz
 
 Se utiliza Bootstrap 3.3.7 desde el CDN oficial de jsDelivr. Bootstrap 3.5 no es una versión publicada; 3.3.7 es la última versión de la rama 3.

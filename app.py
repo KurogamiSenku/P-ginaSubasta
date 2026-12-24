@@ -1,6 +1,6 @@
 import os
 import secrets
-from datetime import date
+from datetime import date, timedelta
 
 from flask import Flask, g, render_template, session
 from flask_wtf.csrf import CSRFError
@@ -9,7 +9,7 @@ from werkzeug.exceptions import HTTPException
 from admin import admin, create_admin_command
 from auth import auth
 from demo_data import seed_demo_command
-from auctions import DAMAGE_MENU, as_utc, auctions, to_local
+from auctions import DAMAGE_MENU, as_utc, auctions, to_local, utc_now
 from extensions import csrf, db, migrate
 from models import Favorite, User
 from mail_service import get_admin_settings
@@ -74,6 +74,10 @@ def create_app(test_config=None):
     @app.template_filter("local_time")
     def local_time(value):
         return to_local(value).strftime("%d/%m/%Y %H:%M")
+
+    @app.template_filter("closes_today")
+    def closes_today(value):
+        return as_utc(value) <= utc_now() + timedelta(hours=24)
 
     @app.template_filter("utc_iso")
     def utc_iso(value):

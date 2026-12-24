@@ -8,9 +8,9 @@
   <tbody>
     {% for vehicle in vehicles %}
     <tr>
-      <td>{{ vehicle.title }}</td>
+      <td><span class="table-vehicle">{% if vehicle.photos %}<img src="{{ vehicle.photos[0] }}" alt="" loading="lazy">{% endif %}<strong>{{ vehicle.title }}</strong></span></td>
       <td>{{ vehicle.location }}</td>
-      <td>{{ vehicle[date_field]|local_time }}</td>
+      <td><time data-local-time datetime="{{ vehicle[date_field]|utc_iso }}">{{ vehicle[date_field]|local_time }}</time></td>
       <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">Ver subasta</a></td>
     </tr>
     {% endfor %}
@@ -19,12 +19,11 @@
 {% endmacro %}
 
 {% block content %}
+<header class="page-band"><div class="container">
+  <div><h1>Calendario de subastas</h1><p>Consulta qué subastas cierran pronto y cuáles están por abrir.</p></div>
+</div></header>
 <section class="listing-page">
   <div class="container">
-    <div class="listing-heading">
-      <h1>Calendario de subastas</h1>
-      <p>Consulta qué subastas cierran pronto y cuáles están por abrir.</p>
-    </div>
     <section class="dashboard-section">
       <h2>Abiertas ahora</h2>
       {% if open_auctions %}{{ auction_table(open_auctions, "Cierra", "auction_ends_at") }}

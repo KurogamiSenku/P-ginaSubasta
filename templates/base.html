@@ -8,7 +8,7 @@
   <title>{% block title %}{{ site_name }} | Subastas de vehículos{% endblock %}</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.3.7/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=visor-1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=estilo-1">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -33,7 +33,7 @@
         </form>
         <div class="header-help nav-dropdown">
           <button type="button" class="nav-dropdown-toggle header-utility-toggle" aria-expanded="false">
-            <span data-i18n="help">¿Necesita ayuda?</span>
+            <span>¿Necesita ayuda?</span>
             <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
           </button>
           <div class="nav-dropdown-menu header-help-menu">
@@ -65,11 +65,11 @@
     <div class="header-bottom">
       <div class="header-inner">
         <nav class="collapse main-navigation" id="main-navigation" aria-label="Navegación principal">
-          <a href="{{ url_for('auctions.index') }}" data-i18n="home">Página de inicio</a>
-          <a class="mobile-support-link" href="{{ url_for('auctions.help_center') }}" data-i18n="help">¿Necesita ayuda?</a>
+          <a href="{{ url_for('auctions.index') }}">Página de inicio</a>
+          <a class="mobile-support-link" href="{{ url_for('auctions.help_center') }}">¿Necesita ayuda?</a>
           <div class="nav-dropdown">
             <button type="button" class="nav-dropdown-toggle" aria-expanded="false">
-              <span data-i18n="finder">Buscador de autos</span>
+              <span>Buscador de autos</span>
               <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
             </button>
             <div class="nav-dropdown-menu finder-mega-menu">
@@ -122,7 +122,7 @@
           </div>
           <div class="nav-dropdown">
             <button type="button" class="nav-dropdown-toggle" aria-expanded="false">
-              <span data-i18n="auctions">Subastas</span>
+              <span>Subastas</span>
               <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
             </button>
             <div class="nav-dropdown-menu auctions-mega-menu">
@@ -140,7 +140,7 @@
             </div>
           </div>
           <div class="nav-dropdown">
-            <button type="button" class="nav-dropdown-toggle" aria-expanded="false"><span data-i18n="how_to_buy">Cómo comprar</span><span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></button>
+            <button type="button" class="nav-dropdown-toggle" aria-expanded="false"><span>Cómo comprar</span><span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></button>
             <div class="nav-dropdown-menu how-buy-menu">
               <a href="{{ url_for('auctions.index') }}#como-funciona">Guía de Introducción</a>
               <a href="{{ url_for('auctions.index') }}#preguntas-frecuentes">FAQ</a>
@@ -148,27 +148,7 @@
               <a href="{{ url_for('auctions.help_center') }}">Centro de ayuda</a>
             </div>
           </div>
-          <a href="{{ url_for('auctions.sell_vehicle') }}" data-i18n="sell">Vender mi auto</a>
-          <div class="header-utilities">
-            <div class="nav-dropdown header-utility-dropdown">
-              <button type="button" class="nav-dropdown-toggle header-utility-toggle" aria-expanded="false"><span aria-hidden="true">⌖</span> <span>Su localización</span> <strong data-location-label>USA</strong><span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></button>
-              <div class="nav-dropdown-menu header-location-menu">
-                <strong>Configura tu ubicación</strong>
-                <label for="location-country">País</label>
-                <select id="location-country"><option value="USA">Estados Unidos</option><option value="Canadá">Canadá</option><option value="Colombia">Colombia</option></select>
-                <label for="location-postal">Código postal</label>
-                <input id="location-postal" type="text" maxlength="12" placeholder="ZIP / código postal">
-                <button type="button" class="location-save" data-location-save>Guardar ubicación</button>
-              </div>
-            </div>
-            <div class="nav-dropdown header-utility-dropdown language-dropdown">
-              <button type="button" class="nav-dropdown-toggle header-utility-toggle" aria-expanded="false"><span data-language-flag aria-hidden="true">🇪🇸</span> <span data-language-label>Español</span><span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></button>
-              <div class="nav-dropdown-menu language-menu">
-                <button type="button" data-language="es">🇪🇸 Español</button>
-                <button type="button" data-language="en">🇺🇸 English</button>
-              </div>
-            </div>
-          </div>
+          <a href="{{ url_for('auctions.sell_vehicle') }}">Vender mi auto</a>
         </nav>
       </div>
     </div>
@@ -236,13 +216,6 @@
     </div>
     <div class="container footer-bottom">
       <span>&copy; {{ current_year }} {{ site_name }}. Todos los derechos reservados.</span>
-      <div class="footer-social" aria-label="Redes sociales">
-        <a href="#" aria-label="Facebook">f</a>
-        <a href="#" aria-label="Instagram">◎</a>
-        <a href="#" aria-label="YouTube">▶</a>
-        <a href="#" aria-label="Pinterest">p</a>
-        <a href="#" aria-label="LinkedIn">in</a>
-      </div>
     </div>
   </footer>
   <button type="button" class="back-to-top" data-back-to-top aria-label="Volver arriba">
@@ -283,17 +256,15 @@
       {% endif %}
       <div class="drawer-support">
         <strong>Servicio al cliente</strong>
-        <span>8 a. m. - 5 p. m. EST</span>
+        <span>Lunes a viernes, 8:00 a. m. a 5:00 p. m.</span>
         {% if professional_settings and professional_settings.phone %}<a href="tel:{{ professional_settings.phone }}">{{ professional_settings.phone }}</a>{% endif %}
         <a href="{{ url_for('auctions.help_center') }}">Centro de ayuda</a>
-        <strong>Su Localización <b data-location-label>USA</b></strong>
-        <strong>Idioma <span data-language-label>Español</span></strong>
       </div>
     </nav>
   </aside>
 
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@3.3.7/dist/js/bootstrap.min.js"></script>
-  <script src="{{ url_for('static', filename='js/main.js') }}?v=visor-1"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v=estilo-1"></script>
 </body>
 </html>

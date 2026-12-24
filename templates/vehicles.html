@@ -3,13 +3,11 @@
 {% block title %}Vehículos en subasta | {{ site_name }}{% endblock %}
 
 {% block content %}
+<header class="page-band"><div class="container">
+  <div><h1>{% if search %}Resultados para “{{ search }}”{% else %}{{ selected_category or "Vehículos en subasta" }}{% endif %}</h1><p>Filtra el inventario y haz tu oferta antes del cierre.</p></div>
+</div></header>
 <section class="listing-page">
   <div class="container">
-    <nav class="finder-breadcrumb" aria-label="Ruta">
-      <a href="{{ url_for('auctions.index') }}">Página de inicio</a>
-      <span aria-hidden="true">›</span>
-      <strong>Vehículos</strong>
-    </nav>
 
     <div class="finder-layout">
       <aside class="finder-sidebar">

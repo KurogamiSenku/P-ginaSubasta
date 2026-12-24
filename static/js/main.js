@@ -84,76 +84,6 @@
             });
         });
 
-    const headerTranslations = {
-        es: {
-            help: "¿Necesita ayuda?", home: "Página de inicio", finder: "Buscador de autos",
-            auctions: "Subastas", how_to_buy: "Cómo comprar", sell: "Vender mi auto",
-            cars: "Carros", trucks: "Tracto camiones", rvs: "Casas rodantes / RV",
-            motorcycles: "Motos", boats: "Barcos",
-            hero_title: "Subastas de Carros en Línea", hero_live: "Ver subastas",
-            hero_copy: "Explora vehículos usados, reparables y de salvamento, y haz tu oferta en línea antes del cierre de cada subasta.",
-            hero_how: "Cómo funciona", hero_search: "Buscador de autos de subasta",
-            advanced_search: "Búsqueda avanzada",
-            search_placeholder: "Buscar vehículos por marca, modelo, VIN, lote"
-        },
-        en: {
-            help: "Need help?", home: "Home", finder: "Search vehicles",
-            auctions: "Auctions", how_to_buy: "How to buy", sell: "Sell my car",
-            cars: "Cars", trucks: "Trucks", rvs: "RVs",
-            motorcycles: "Motorcycles", boats: "Boats",
-            hero_title: "Online Car Auctions", hero_live: "View auctions",
-            hero_copy: "Explore used, repairable and salvage vehicles, and place your bid online before each auction closes.",
-            hero_how: "How it works", hero_search: "Find auction cars",
-            advanced_search: "Advanced search",
-            search_placeholder: "Search by make, model, VIN or lot number"
-        }
-    };
-
-    function setHeaderLanguage(language) {
-        const translations = headerTranslations[language] || headerTranslations.es;
-        document.documentElement.lang = language;
-        document.querySelectorAll("[data-i18n]").forEach(element => {
-            const translated = translations[element.dataset.i18n];
-            if (translated) element.textContent = translated;
-        });
-        const searchInput = document.getElementById("header-search-input");
-        if (searchInput) searchInput.placeholder = translations.search_placeholder;
-        document.querySelectorAll("[data-language-label]").forEach(label => {
-            label.textContent = language === "en" ? "English" : "Español";
-        });
-        document.querySelectorAll("[data-language-flag]").forEach(flag => {
-            flag.textContent = language === "en" ? "🇺🇸" : "🇪🇸";
-        });
-        localStorage.setItem("abb-language", language);
-    }
-
-    document.querySelectorAll("[data-language]").forEach(option => {
-        option.addEventListener("click", () => {
-            setHeaderLanguage(option.dataset.language);
-            closeDropdowns();
-        });
-    });
-    setHeaderLanguage(localStorage.getItem("abb-language") || "es");
-
-    const countryField = document.getElementById("location-country");
-    const postalField = document.getElementById("location-postal");
-    const locationLabel = document.querySelector("[data-location-label]");
-    const savedLocation = JSON.parse(localStorage.getItem("abb-location") || "null");
-    if (savedLocation && countryField && postalField && locationLabel) {
-        countryField.value = savedLocation.country;
-        postalField.value = savedLocation.postal || "";
-        locationLabel.textContent = savedLocation.country;
-    }
-    const saveLocationButton = document.querySelector("[data-location-save]");
-    if (saveLocationButton && countryField && postalField && locationLabel) {
-        saveLocationButton.addEventListener("click", () => {
-            const location = { country: countryField.value, postal: postalField.value.trim() };
-            localStorage.setItem("abb-location", JSON.stringify(location));
-            locationLabel.textContent = location.country;
-            closeDropdowns();
-        });
-    }
-
     const headerDrawer = document.getElementById("header-drawer");
     const drawerBackdrop = document.querySelector("[data-header-drawer-backdrop]");
     const drawerToggle = document.querySelector("[data-header-drawer]");
@@ -388,12 +318,55 @@
         link.classList.toggle("active", currentPath === linkPath);
     });
 
+    // Pestañas del inventario en la portada
+    document.querySelectorAll("[data-tabs]").forEach(group => {
+        const tabs = Array.from(group.querySelectorAll('[role="tab"]'));
+        const select = (tab, focus) => {
+            tabs.forEach(item => {
+                const active = item === tab;
+                item.setAttribute("aria-selected", String(active));
+                item.tabIndex = active ? 0 : -1;
+                document.getElementById(item.getAttribute("aria-controls")).hidden = !active;
+            });
+            if (focus) tab.focus();
+        };
+        tabs.forEach((tab, index) => {
+            tab.addEventListener("click", () => select(tab));
+            tab.addEventListener("keydown", event => {
+                const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+                if (step) select(tabs[(index + step + tabs.length) % tabs.length], true);
+            });
+        });
+    });
+
+    // Enviar un correo puede tardar: evita clics repetidos y avisa que está en curso
+    document.querySelectorAll("[data-sends-mail]").forEach(form => {
+        form.addEventListener("submit", () => {
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.textContent = "Enviando…";
+        });
+    });
+
+    // Completa los datos de conexión de Gmail en la configuración
+    const gmailButton = document.querySelector("[data-use-gmail]");
+    if (gmailButton) {
+        gmailButton.addEventListener("click", () => {
+            const field = id => document.getElementById(id);
+            field("smtp_host").value = "smtp.gmail.com";
+            field("smtp_port").value = "587";
+            field("smtp_use_tls").checked = true;
+            if (!field("smtp_user").value) field("smtp_user").value = field("contact_email").value;
+            field(field("smtp_user").value ? "smtp_password" : "smtp_user").focus();
+        });
+    }
+
     // ==========================================
     // 6. CIERRE DE SUBASTAS
     // ==========================================
 
     document.querySelectorAll("[data-local-time]").forEach(element => {
-        element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
+        element.textContent = new Date(element.dateTime).toLocaleString("es-CO", {
             dateStyle: "medium", timeStyle: "short"
         });
     });

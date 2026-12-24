@@ -3,22 +3,23 @@
 {% block title %}Administración | {{ site_name }}{% endblock %}
 
 {% block content %}
+<header class="page-band"><div class="container">
+  <div><h1>Administración</h1><p>Gestiona solicitudes, subastas y cuentas.</p></div>
+  <div class="page-band-actions">
+    <a class="button-outline button-on-dark" href="{{ url_for('admin.settings') }}">Datos y correo</a>
+    <a class="home-hero-link" href="{{ url_for('admin.create_auction') }}">Crear subasta</a>
+  </div>
+</div></header>
 <section class="listing-page">
   <div class="container">
-    <div class="account-heading">
-      <div>
-        <span class="eyebrow eyebrow-dark">PANEL DE CONTROL</span>
-        <h1>Administración</h1>
-        <p>Gestiona subastas, vehículos, imágenes y roles de usuario.</p>
-      </div>
-      <div>
-        <a class="btn btn-default" href="{{ url_for('admin.settings') }}">Datos y correo</a>
-        <a class="btn btn-search" href="{{ url_for('admin.create_auction') }}">Crear subasta <span aria-hidden="true">&rarr;</span></a>
-      </div>
+    <div class="summary-tiles">
+      <a href="#solicitudes"><strong>{{ new_request_count }}</strong><span>Solicitudes nuevas</span></a>
+      <a href="#subastas"><strong>{{ vehicles|selectattr("status", "equalto", "activa")|list|length }}</strong><span>Subastas abiertas</span></a>
+      <a href="#subastas"><strong>{{ vehicles|selectattr("status", "equalto", "programada")|list|length }}</strong><span>Programadas</span></a>
+      <a href="#cuentas"><strong>{{ users|length }}</strong><span>Cuentas registradas</span></a>
     </div>
-
     <section class="dashboard-section" id="solicitudes">
-      <h2>Solicitudes de clientes <span class="history-count">{{ new_request_count }} nuevas</span></h2>
+      <h2>Solicitudes de clientes <span class="history-count">{{ new_request_count }} {{ "nueva" if new_request_count == 1 else "nuevas" }}</span></h2>
       {% if contact_requests %}
       <div class="table-responsive"><table class="table dashboard-table">
         <thead><tr><th>Cliente</th><th>Motivo</th><th>Mensaje</th><th>Fecha</th><th>Acciones</th></tr></thead>
@@ -30,7 +31,17 @@
               {% if item.kind == "venta" %}<strong>Quiere vender</strong><br>{{ item.year }} {{ item.make }} {{ item.model }}<br>{{ item.location }}{% if item.mileage is not none %}<br>Kilometraje: {{ "{:,}".format(item.mileage) }}{% endif %}
               {% else %}<strong>{{ "Quiere comprar" if item.kind == "compra" else "Consulta" }}</strong><br>{{ item.vehicle.title if item.vehicle else "Vehículo eliminado" }}{% endif %}
             </td>
-            <td class="request-message">{{ item.message }}</td>
+            <td class="request-cell"><p class="request-message">{{ item.message }}</p>
+              <details class="answer-form">
+                <summary>Responder por correo</summary>
+                <form action="{{ url_for('admin.answer_contact_request', request_id=item.id) }}" method="post" data-sends-mail>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label class="sr-only" for="answer-{{ item.id }}">Respuesta para {{ item.name }}</label>
+                  <textarea class="form-control" id="answer-{{ item.id }}" name="answer" rows="4" maxlength="5000" placeholder="Escribe tu respuesta. El saludo y tu firma se agregan solos." required></textarea>
+                  <button class="btn btn-search btn-sm" type="submit">Enviar respuesta</button>
+                </form>
+              </details>
+            </td>
             <td>{{ item.created_at|local_time }}</td>
             <td>
               <form action="{{ url_for('admin.update_contact_request', request_id=item.id) }}" method="post" class="role-form">
@@ -53,7 +64,7 @@
       {% endif %}
     </section>
 
-    <section class="dashboard-section">
+    <section class="dashboard-section" id="subastas">
       <h2>Subastas <span class="history-count">{{ vehicles|length }}</span></h2>
       {% if vehicles %}
       <div class="table-responsive"><table class="table dashboard-table">
@@ -61,8 +72,8 @@
         <tbody>
           {% for vehicle in vehicles %}
           <tr>
-            <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">{{ vehicle.title }}</a></td>
-            <td>{{ vehicle.status }}</td>
+            <td><a class="table-vehicle" href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">{% if vehicle.photos %}<img src="{{ vehicle.photos[0] }}" alt="" loading="lazy">{% endif %}<strong>{{ vehicle.title }}</strong></a></td>
+            <td><span class="state-chip{{ {'activa': ' state-good', 'programada': ' state-warn'}.get(vehicle.status, '') }}">{{ vehicle.status|capitalize }}</span></td>
             <td>{{ vehicle.currency or "USD" }} ${{ "{:,.2f}".format(vehicle.current_bid) }}
               {% if vehicle.leading_bid %}<br><small>{{ "Ganador" if vehicle.status == "cerrada" else "Va ganando" }}: {{ vehicle.leading_bid.bidder.name }} ({{ vehicle.leading_bid.bidder.email }})</small>
               {% elif vehicle.status == "cerrada" %}<br><small>Sin ofertas</small>{% endif %}
@@ -111,7 +122,7 @@
       {% endif %}
     </section>
 
-    <section class="dashboard-section">
+    <section class="dashboard-section" id="cuentas">
       <h2>Cuentas y roles</h2>
       <div class="table-responsive"><table class="table dashboard-table">
         <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Registro</th><th>Actualizar rol</th></tr></thead>

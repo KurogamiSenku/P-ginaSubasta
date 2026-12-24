@@ -1,0 +1,17 @@
+{% autoescape false %}{{ heading }}
+
+{% for paragraph in paragraphs %}{{ paragraph }}
+
+{% endfor %}{% for label, value in details %}{{ label }}: {{ value }}
+{% endfor %}{% if quote %}
+Mensaje:
+{{ quote }}
+{% endif %}
+--
+{{ settings.display_name }}
+{% if settings.signature %}{{ settings.signature }}
+{% endif %}{% if settings.phone %}Teléfono: {{ settings.phone }}
+{% endif %}{% if settings.whatsapp %}WhatsApp: {{ settings.whatsapp }}
+{% endif %}{% if settings.contact_email %}Correo: {{ settings.contact_email }}
+{% endif %}{% if settings.address %}{{ settings.address }}
+{% endif %}{% endautoescape %}

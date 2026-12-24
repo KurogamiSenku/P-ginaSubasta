@@ -24,3 +24,5 @@ Solo ilustran el inventario de prueba: reemplázalas por fotos de los vehículos
 | volvo-1, 2 | Volvo V60 (48566713551).jpg, (48566713571).jpg | crash71100 | CC0 |
 | transit | Ford Transit T8 009.jpg | JustAnotherCarDesigner | CC0 |
 | lincoln-1, 2 | Lincoln Town Car limousine in Ukraine 01.jpg, 02.jpg | Novoklimov | CC0 |
+
+También se usan en el sitio: `static/images/vender.jpg` (jeep) y `static/images/acceso.jpg` (mx5-1).

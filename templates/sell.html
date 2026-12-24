@@ -3,11 +3,12 @@
 {% block title %}Vender mi auto | {{ site_name }}{% endblock %}
 
 {% block content %}
+<header class="page-band"><div class="container">
+  <div><h1>Vender mi auto</h1><p>Cuéntanos sobre tu vehículo. El administrador lo revisa y se encarga de publicar la subasta.</p></div>
+</div></header>
 <section class="account-page">
   <div class="container">
     <div class="account-panel account-panel-wide">
-      <h1>Vender mi auto</h1>
-      <p>Cuéntanos sobre tu vehículo. El administrador se comunica contigo, lo revisa y se encarga de publicar la subasta.</p>
       {% if professional_settings.contact_email or professional_settings.whatsapp or professional_settings.phone %}
       <div class="sell-contact">
         <strong>¿Prefieres escribir directamente?</strong>

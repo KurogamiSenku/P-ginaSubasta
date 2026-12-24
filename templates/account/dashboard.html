@@ -3,14 +3,15 @@
 {% block title %}Mi cuenta | {{ site_name }}{% endblock %}
 
 {% block content %}
+<header class="page-band"><div class="container">
+  <div><h1>Hola, {{ current_user.name }}</h1><p>Revisa tus ofertas, tus favoritos y el estado de cada subasta.</p></div>
+</div></header>
 <section class="listing-page">
   <div class="container">
-    <div class="account-heading">
-      <div>
-        <span class="eyebrow eyebrow-dark">TU ESPACIO</span>
-        <h1>Hola, {{ current_user.name }}</h1>
-        <p>Desde aquí puedes revisar tus ofertas y el estado de las subastas.</p>
-      </div>
+    <div class="summary-tiles">
+      <div><strong>{{ winning_count }}</strong><span>Subastas en las que vas ganando</span></div>
+      <div><strong>{{ won_count }}</strong><span>Subastas ganadas</span></div>
+      <div><strong>{{ favorites|length }}</strong><span>Favoritos guardados</span></div>
     </div>
     <section class="dashboard-section">
       <h2>Mis ofertas</h2>
@@ -20,14 +21,14 @@
         <tbody>
           {% for bid in bids %}
           <tr>
-            <td>{{ bid.vehicle.title }}</td>
+            <td><span class="table-vehicle">{% if bid.vehicle.photos %}<img src="{{ bid.vehicle.photos[0] }}" alt="" loading="lazy">{% endif %}<strong>{{ bid.vehicle.title }}</strong></span></td>
             <td>{{ bid.vehicle.currency or "USD" }} ${{ "{:,.2f}".format(bid.amount) }}</td>
             <td>{{ bid.vehicle.currency or "USD" }} ${{ "{:,.2f}".format(bid.vehicle.current_bid) }}</td>
             <td>
               {% set leading = bid.vehicle.leading_bid.id == bid.id %}
-              {% if bid.vehicle.status == "cancelada" %}Subasta cancelada
-              {% elif bid.vehicle.status == "cerrada" %}{{ "Ganaste" if leading else "No ganadora" }}
-              {% else %}{{ "Vas ganando" if leading else "Superada" }}{% endif %}
+              {% if bid.vehicle.status == "cancelada" %}<span class="state-chip">Subasta cancelada</span>
+              {% elif bid.vehicle.status == "cerrada" %}<span class="state-chip{{ ' state-good' if leading }}">{{ "Ganaste" if leading else "No ganadora" }}</span>
+              {% else %}<span class="state-chip {{ 'state-good' if leading else 'state-warn' }}">{{ "Vas ganando" if leading else "Superada" }}</span>{% endif %}
             </td>
             <td><a href="{{ url_for('auctions.vehicle_detail', vehicle_id=bid.vehicle.id) }}">Ver subasta</a></td>
           </tr>
@@ -46,7 +47,7 @@
         <tbody>
           {% for vehicle, available in favorites %}
           <tr>
-            <td>{{ vehicle.title }}</td>
+            <td><span class="table-vehicle">{% if vehicle.photos %}<img src="{{ vehicle.photos[0] }}" alt="" loading="lazy">{% endif %}<strong>{{ vehicle.title }}</strong></span></td>
             <td>{{ vehicle.currency or "USD" }} ${{ "{:,.2f}".format(vehicle.current_bid) }}</td>
             <td>{% if vehicle.status == "cerrada" %}Cerrada{% elif vehicle.status == "cancelada" %}Cancelada{% elif vehicle.auction_ends_at %}<time data-local-time datetime="{{ vehicle.auction_ends_at|utc_iso }}">{{ vehicle.auction_ends_at|local_time }}</time>{% endif %}</td>
             <td>{% if available %}<a href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">Ver subasta</a>{% endif %}</td>

@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 from auth_utils import login_required, role_required
 from extensions import db
 from models import Bid, ContactRequest, Favorite, Vehicle
-from mail_service import get_admin_settings, send_mail
+from mail_service import get_admin_settings, notify_administrator, queue_mail
 
 auctions = Blueprint("auctions", __name__)
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -103,14 +103,6 @@ def sync_auction_states():
 def refresh_auction_states():
     if request.method == "GET" and request.endpoint not in {None, "static"}:
         sync_auction_states()
-
-
-def notify_administrator(subject, details, reply_to):
-    """Avisa por correo. La solicitud ya está guardada, así que un fallo no la pierde."""
-    settings = get_admin_settings()
-    sent, error = send_mail(settings.contact_email, subject, details, reply_to=reply_to)
-    if not sent:
-        current_app.logger.warning("Aviso al administrador sin enviar: %s", error)
 
 
 def can_view_vehicle(vehicle):
@@ -458,15 +450,40 @@ def index():
         if item["name"].casefold() not in listed
     ]
     makes.sort(key=lambda item: -item["count"])
-    active_vehicle_count = Vehicle.query.filter(
-        Vehicle.status == "activa",
-        Vehicle.auction_starts_at <= now,
-        Vehicle.auction_ends_at > now,
-    ).count()
+    open_vehicles = find_vehicles("")
+    for item in body_styles:
+        aliases = body_style_aliases[item["name"]]
+        item["photo"] = next(
+            (
+                vehicle.photos[0]
+                for vehicle in open_vehicles
+                if (vehicle.body_style or "").strip().lower() in aliases and vehicle.photos
+            ),
+            None,
+        )
+    by_city = {}
+    for vehicle in open_vehicles:
+        by_city.setdefault(vehicle.location, []).append(vehicle)
+    # Vienen ordenados por cierre: el primero de cada ciudad es el que cierra antes.
+    city_auctions = sorted(by_city.items(), key=lambda item: -len(item[1]))[:4]
+    tabs = [
+        ("cierran", "Cierran pronto", open_vehicles[1:9] or open_vehicles, {"sort": "ending_soon"}),
+        ("recientes", "Recién llegados", sorted(
+            open_vehicles, key=lambda item: (item.created_at, item.id), reverse=True
+        )[:8], {"sort": "newest"}),
+        ("comprar", "Cómpralo ahora", [
+            item for item in open_vehicles if item.can_buy_now
+        ][:8], {"buy_now": 1}),
+    ]
+    now_plus_day = now + timedelta(hours=24)
 
     return render_template(
         "index.html",
-        vehicles=find_vehicles(search, limit=7),
+        featured=open_vehicles[0] if open_vehicles else None,
+        tabs=[tab for tab in tabs if tab[2]],
+        city_auctions=city_auctions,
+        closing_count=sum(as_utc(item.auction_ends_at) <= now_plus_day for item in open_vehicles),
+        buy_now_count=sum(item.can_buy_now for item in open_vehicles),
         search=search,
         upcoming_auctions=upcoming_auctions,
         body_styles=body_styles,
@@ -475,7 +492,7 @@ def index():
         location_counts=location_counts,
         make_logo_slugs=make_logo_slugs,
         popular_models=popular_models,
-        active_vehicle_count=active_vehicle_count,
+        active_vehicle_count=len(open_vehicles),
     )
 
 
@@ -710,14 +727,23 @@ def contact_administrator(vehicle_id):
         )
     )
     db.session.commit()
+    details = [("Vehículo", vehicle.title), ("Lote", vehicle.lot_number)]
     notify_administrator(
         f"Consulta sobre {vehicle.title}",
-        f"{g.user.name} ({g.user.email}) quiere hablar contigo sobre "
-        f"{vehicle.title}, lote {vehicle.lot_number or 'sin número'}.\n\n"
-        f"Mensaje:\n{message}",
+        f"{g.user.name} tiene una pregunta",
+        [("Cliente", g.user.name), ("Correo", g.user.email), *details],
+        message,
         g.user.email,
     )
-    flash("El administrador recibió tu consulta y te responderá por correo.", "success")
+    queue_mail(
+        g.user.email,
+        f"Recibimos tu consulta sobre {vehicle.title}",
+        f"Hola, {g.user.name}",
+        ["Gracias por escribirnos. Recibimos tu consulta y te responderemos a este correo."],
+        details=details,
+        quote=message,
+    )
+    flash("Recibimos tu consulta. Te responderemos por correo.", "success")
     return redirect(url_for("auctions.vehicle_detail", vehicle_id=vehicle_id))
 
 
@@ -749,11 +775,25 @@ def request_purchase(vehicle_id):
             )
         )
         db.session.commit()
+        details = [
+            ("Vehículo", vehicle.title), ("Lote", vehicle.lot_number), ("Precio fijo", price)
+        ]
         notify_administrator(
             f"Solicitud de compra: {vehicle.title}",
-            f"{g.user.name} ({g.user.email})\n{message}\n\n"
-            f"Vehículo: {vehicle.title}, lote {vehicle.lot_number or 'sin número'}.",
+            f"{g.user.name} quiere comprar",
+            [("Cliente", g.user.name), ("Correo", g.user.email), *details],
+            None,
             g.user.email,
+        )
+        queue_mail(
+            g.user.email,
+            f"Recibimos tu solicitud de compra: {vehicle.title}",
+            f"Hola, {g.user.name}",
+            [
+                "Recibimos tu solicitud. Te confirmaremos la disponibilidad y los pasos para el pago.",
+                "La subasta sigue abierta hasta que confirmemos la compra.",
+            ],
+            details=details,
         )
     flash(
         "El administrador recibió tu solicitud y te confirmará la compra. "
@@ -840,17 +880,34 @@ def sell_vehicle():
         )
     )
     db.session.commit()
+    vehicle_name = f"{year} {values['make']} {values['model']}"
     notify_administrator(
-        f"Quieren vender: {year} {values['make']} {values['model']}",
-        f"{values['name']} quiere vender un vehículo.\n\n"
-        f"Vehículo: {year} {values['make']} {values['model']}\n"
-        f"Kilometraje: {mileage if mileage is not None else 'Sin indicar'}\n"
-        f"Ubicación: {values['location']}\n"
-        f"Correo: {email}\n"
-        f"Teléfono: {values.get('phone') or 'Sin indicar'}\n\n"
-        f"Detalles:\n{values['message']}",
+        f"Quieren vender: {vehicle_name}",
+        "Tienes una nueva solicitud de venta",
+        [
+            ("Cliente", values["name"]), ("Correo", email), ("Teléfono", values.get("phone")),
+            ("Vehículo", vehicle_name), ("Kilometraje", mileage), ("Ubicación", values["location"]),
+        ],
+        values["message"],
         email,
     )
+    # El formulario es público: la confirmación no repite lo que escribió el visitante
+    # y se limita por dirección, para que nadie lo use para enviar correo no deseado.
+    recent = ContactRequest.query.filter(
+        ContactRequest.email == email,
+        ContactRequest.created_at >= utc_now() - timedelta(hours=1),
+    ).count()
+    if recent <= 3:
+        queue_mail(
+            email,
+            "Recibimos tu solicitud para vender tu vehículo",
+            "Recibimos tu solicitud",
+            [
+                "Gracias por confiar en nosotros para vender tu vehículo.",
+                "Revisaremos los datos y te contactaremos para acordar las condiciones y publicar la subasta.",
+                "Si no enviaste esta solicitud, puedes ignorar este correo.",
+            ],
+        )
     flash("Recibimos tu solicitud. El administrador se comunicará contigo.", "success")
     return redirect(url_for("auctions.sell_vehicle"))
 
@@ -912,5 +969,13 @@ def dashboard():
     return render_template(
         "account/dashboard.html",
         bids=my_bids,
+        winning_count=sum(
+            bid.vehicle.status == "activa" and bid.vehicle.leading_bid.id == bid.id
+            for bid in my_bids
+        ),
+        won_count=sum(
+            bid.vehicle.status == "cerrada" and bid.vehicle.leading_bid.id == bid.id
+            for bid in my_bids
+        ),
         favorites=[(vehicle, can_view_vehicle(vehicle)) for vehicle in favorites],
     )

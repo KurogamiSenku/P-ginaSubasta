@@ -7,12 +7,12 @@
 <section class="home-hero">
     <div class="container home-hero-inner">
         <div class="home-hero-text">
-            <h1 data-i18n="hero_title">Subastas de Carros en Línea</h1>
-            <p data-i18n="hero_copy">Explora vehículos usados, reparables y de salvamento, y haz tu oferta en línea antes del cierre de cada subasta.</p>
+            <h1>Subastas de Carros en Línea</h1>
+            <p>Explora vehículos usados, reparables y de salvamento, y haz tu oferta en línea antes del cierre de cada subasta.</p>
             <div class="home-search-panel">
                 <div class="home-search-heading">
-                    <strong data-i18n="hero_search">Buscador de autos de subasta</strong>
-                    <a href="{{ url_for('auctions.vehicles') }}" data-i18n="advanced_search">Búsqueda avanzada</a>
+                    <strong>Buscador de autos de subasta</strong>
+                    <a href="{{ url_for('auctions.vehicles') }}">Búsqueda avanzada</a>
                 </div>
             <form action="{{ url_for('auctions.vehicles') }}"
                   method="get"
@@ -61,10 +61,10 @@
             </form>
             </div>
         </div>
-        {% if vehicles %}
-        {% set featured = vehicles[0] %}
+        {% if featured %}
         <a class="home-featured" href="{{ url_for('auctions.vehicle_detail', vehicle_id=featured.id) }}">
-            {% if featured.image_url %}<img src="{{ featured.image_url }}" alt="Fotografía de {{ featured.title }}">{% endif %}
+            {% if featured.photos %}<img src="{{ featured.photos[0] }}" alt="Fotografía de {{ featured.title }}">{% endif %}
+            <span class="badge-tag badge-urgent home-featured-tag">Próxima en cerrar</span>
             <div class="home-featured-info">
                 <div>
                     <strong>{{ featured.title }}</strong>
@@ -78,31 +78,73 @@
         </a>
         {% endif %}
     </div>
+    <nav class="hero-shortcuts" aria-label="Accesos rápidos">
+        <div class="container hero-shortcuts-inner">
+            <a href="{{ url_for('auctions.vehicles') }}"><strong>{{ active_vehicle_count }}</strong><span>Subastas abiertas</span></a>
+            <a href="{{ url_for('auctions.vehicles', closing_today=1) }}"><strong>{{ closing_count }}</strong><span>Cierran en 24 horas</span></a>
+            <a href="{{ url_for('auctions.vehicles', buy_now=1) }}"><strong>{{ buy_now_count }}</strong><span>Con precio fijo</span></a>
+            <a href="{{ url_for('auctions.calendar') }}"><strong>{{ upcoming_auctions|length }}</strong><span>Próximas subastas</span></a>
+        </div>
+    </nav>
 </section>
 
-<!-- CIERRAN PRONTO -->
+<!-- INVENTARIO -->
 <section class="home-section" id="inventario">
     <div class="container">
-        <div class="home-section-heading">
-            <h2>Cierran pronto</h2>
-            <a href="{{ url_for('auctions.vehicles', sort='ending_soon') }}">Ver los {{ active_vehicle_count }} vehículos</a>
-        </div>
-        {% if vehicles %}
-        <div class="showcase-grid">
-            {% for vehicle in (vehicles[1:] if vehicles|length > 1 else vehicles) %}{% include "_vehicle_card.html" %}{% endfor %}
+        {% if tabs %}
+        <div data-tabs>
+            <div class="inventory-heading">
+                <h2>Vehículos en subasta</h2>
+                <div class="inventory-tabs" role="tablist" aria-label="Vehículos en subasta">
+                    {% for key, label, items, query in tabs %}
+                    <button type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" {% if not loop.first %}tabindex="-1"{% endif %}>{{ label }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% for key, label, items, query in tabs %}
+            <div role="tabpanel" id="panel-{{ key }}" aria-labelledby="tab-{{ key }}" {% if not loop.first %}hidden{% endif %}>
+                <div class="showcase-grid">
+                    {% for vehicle in items %}{% include "_vehicle_card.html" %}{% endfor %}
+                </div>
+                <p class="inventory-more"><a class="button-outline" href="{{ url_for('auctions.vehicles', **query) }}">Ver todos: {{ label|lower }}</a></p>
+            </div>
+            {% endfor %}
         </div>
         {% else %}
         <div class="home-empty">
-            <h3>Próximamente, nuevos vehículos</h3>
+            <h2>Próximamente, nuevos vehículos</h2>
             <p>El inventario aparecerá cuando haya vehículos disponibles.</p>
         </div>
         {% endif %}
     </div>
 </section>
 
+<!-- SUBASTAS POR CIUDAD -->
+{% if city_auctions %}
+<section class="home-section home-section-gray" id="ciudades">
+    <div class="container">
+        <div class="home-section-heading"><h2>Subastas por ciudad</h2></div>
+        <div class="city-grid">
+            {% for city, items in city_auctions %}
+            <a class="city-card" href="{{ url_for('auctions.vehicles', location=city) }}">
+                <span class="city-photos city-photos-{{ [items|length, 3]|min }}">
+                    {% for vehicle in items[:3] if vehicle.photos %}<img src="{{ vehicle.photos[0] }}" alt="" loading="lazy">{% endfor %}
+                </span>
+                <span class="city-info">
+                    <strong>{{ city }}</strong>
+                    <span>{{ items|length }} {{ "vehículo" if items|length == 1 else "vehículos" }}</span>
+                    <span class="countdown" data-countdown="{{ items[0].auction_ends_at|utc_iso }}">Cierra {{ items[0].auction_ends_at|local_time }}</span>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
 <!-- PRÓXIMAS SUBASTAS -->
 {% if upcoming_auctions %}
-<section class="home-section home-section-gray" id="proximas-subastas">
+<section class="home-section" id="proximas-subastas">
     <div class="container">
         <div class="home-section-heading">
             <h2>Próximas subastas</h2>
@@ -125,19 +167,14 @@
 {% endif %}
 
 <!-- CATEGORÍAS: solo las que tienen vehículos -->
-{% set category_images = {
-    'SUV': 'suv.webp', 'Sedán': 'sedan.webp', 'Pickup': 'suv.webp', 'Coupé': 'sports.webp',
-    'Cabrio': 'sports.webp', 'Roadster': 'sports.webp', 'Hatchback': 'sedan.webp',
-    'Miniván': 'minivan.webp', 'Vagón': 'van.webp', 'Cargo Van': 'van.webp', 'Limusina': 'limousine.webp'
-} %}
-<section class="home-section" id="carrocerias">
+<section class="home-section home-section-gray" id="carrocerias">
     <div class="container">
         <div class="home-section-heading"><h2>Busca por carrocería</h2></div>
-        <div class="explore-grid">
+        <div class="body-grid">
             {% for item in body_styles if item.count %}
-            <a class="explore-item" href="{{ url_for('auctions.vehicles', body_style=item.name) }}">
-                <img class="body-style-icon" src="{{ url_for('static', filename='images/vehicle-types/' ~ category_images.get(item.name, 'sedan.webp')) }}" alt="" loading="lazy">
-                <strong>{{ item.name }}</strong><span>{{ item.count }}</span>
+            <a class="body-tile" href="{{ url_for('auctions.vehicles', body_style=item.name) }}">
+                {% if item.photo %}<img src="{{ item.photo }}" alt="" loading="lazy">{% endif %}
+                <span><strong>{{ item.name }}</strong><span>{{ item.count }}</span></span>
             </a>
             {% else %}
             <p>Aún no hay vehículos publicados.</p>
@@ -173,11 +210,15 @@
 
 <!-- VENDER -->
 <section class="sell-band">
-    <div class="container sell-band-inner">
-        <div>
-            <h2>¿Quieres vender tu vehículo?</h2>
-            <p>Envíanos los datos. El administrador lo revisa, acuerda las condiciones contigo y se encarga de la subasta.</p>
-        </div>
+    <img src="{{ url_for('static', filename='images/vender.jpg') }}" alt="" loading="lazy">
+    <div class="sell-band-copy">
+        <h2>¿Quieres vender tu vehículo?</h2>
+        <p>Nosotros nos encargamos de la subasta de principio a fin.</p>
+        <ol>
+            <li><strong>Envía los datos</strong> de tu vehículo en un formulario corto.</li>
+            <li><strong>Te contactamos</strong> para revisarlo y acordar las condiciones.</li>
+            <li><strong>Publicamos la subasta</strong> y coordinamos la venta con el ganador.</li>
+        </ol>
         <a class="home-hero-link" href="{{ url_for('auctions.sell_vehicle') }}">Vender mi auto</a>
     </div>
 </section>
@@ -310,7 +351,7 @@
 <section class="home-section home-section-gray" id="ubicaciones">
     <div class="container home-location-and-models">
         <div>
-            <h2>Subastas por ciudad</h2>
+            <h2>Todas las ciudades</h2>
             <div class="home-link-columns">
                 {% for item in location_counts[:12] %}
                 <a href="{{ url_for('auctions.vehicles', location=item.name) }}"><span>{{ item.name }}</span><strong>{{ item.count }}</strong></a>

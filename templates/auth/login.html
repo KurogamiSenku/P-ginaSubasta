@@ -5,10 +5,11 @@
 {% block content %}
 <section class="account-page">
   <div class="container">
+    <div class="auth-card">
+    <div class="auth-photo"><img src="{{ url_for('static', filename='images/acceso.jpg') }}" alt=""></div>
     <div class="account-panel">
-      <span class="eyebrow eyebrow-dark">QUÉ BUENO TENERTE DE VUELTA</span>
       <h1>Iniciar sesión</h1>
-      <p>Accede a tus subastas, ofertas y publicaciones.</p>
+      <p>Accede a tus ofertas y a tus vehículos favoritos.</p>
       <form method="post" class="account-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
@@ -27,6 +28,7 @@
         <button class="btn btn-search btn-block" type="submit">Entrar a mi cuenta</button>
       </form>
       <p class="account-switch">¿Aún no tienes cuenta? <a href="{{ url_for('auth.register') }}">Regístrate</a></p>
+    </div>
     </div>
   </div>
 </section>

@@ -12,6 +12,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from auctions import VEHICLE_OPTIONS, VEHICLE_TYPE_CATEGORIES, as_utc, to_local
 from auth_utils import login_required, role_required
 from extensions import db
+from mail_service import render_mail, send_mail
 from models import AdminSettings, ContactRequest, User, Vehicle, VehicleImage
 from werkzeug.utils import secure_filename
 
@@ -26,6 +27,13 @@ STATE_TRANSITIONS = {
     "cerrada": set(),
     "cancelada": set(),
 }
+
+
+SAMPLE_MAIL = (
+    "Hola, Ana",
+    ["Gracias por escribirnos. Así verán tus clientes los correos que envía la página, con tu firma al final."],
+    [("Vehículo", "2020 Toyota Corolla"), ("Lote", "LOT-001")],
+)
 
 
 def _render_auction_form(vehicle=None, status=200, defaults=None):
@@ -421,6 +429,59 @@ def update_user_role(user_id):
     return redirect(url_for("admin.dashboard"))
 
 
+@admin.post("/solicitudes/<int:request_id>/responder")
+@login_required
+@role_required("admin")
+def answer_contact_request(request_id):
+    contact_request = db.get_or_404(ContactRequest, request_id)
+    answer = request.form.get("answer", "").strip()
+    if not answer or len(answer) > 5000:
+        abort(400, description="Escribe una respuesta de máximo 5000 caracteres.")
+    if contact_request.vehicle:
+        topic = contact_request.vehicle.title
+    else:
+        topic = " ".join(
+            str(part)
+            for part in (contact_request.year, contact_request.make, contact_request.model)
+            if part
+        ) or "tu solicitud"
+    sent, error = send_mail(
+        contact_request.email,
+        f"Respuesta sobre {topic}",
+        f"Hola, {contact_request.name}",
+        [answer],
+        details=[("Asunto", topic)],
+    )
+    if sent:
+        contact_request.status = "contactada"
+        db.session.commit()
+        flash(f"Respuesta enviada a {contact_request.email}.", "success")
+    else:
+        flash(error, "error")
+    return redirect(url_for("admin.dashboard", _anchor="solicitudes"))
+
+
+@admin.post("/configuracion/probar")
+@login_required
+@role_required("admin")
+def send_test_mail():
+    settings = db.session.get(AdminSettings, 1)
+    recipient = settings.contact_email if settings else None
+    if not recipient:
+        flash("Guarda primero tu correo de contacto.", "error")
+        return redirect(url_for("admin.settings"))
+    sent, error = send_mail(recipient, "Prueba de correo", *SAMPLE_MAIL)
+    flash(f"Correo de prueba enviado a {recipient}." if sent else error, "success" if sent else "error")
+    return redirect(url_for("admin.settings"))
+
+
+@admin.get("/configuracion/vista-previa")
+@login_required
+@role_required("admin")
+def preview_mail():
+    return render_mail(*SAMPLE_MAIL)[1]
+
+
 @admin.route("/configuracion", methods=["GET", "POST"])
 @login_required
 @role_required("admin")
@@ -441,6 +502,9 @@ def settings():
 
         if not display_name or len(display_name) > 120:
             flash("El nombre visible del administrador es obligatorio.", "error")
+            return render_template("admin/settings.html", settings=admin_settings), 400
+        if smtp_host and smtp_host.lower() == "smtp.gmail.com" and not EMAIL_PATTERN.fullmatch(smtp_user or ""):
+            flash("Con Gmail, el usuario debe ser la dirección completa (nombre@gmail.com).", "error")
             return render_template("admin/settings.html", settings=admin_settings), 400
         if contact_email and not EMAIL_PATTERN.fullmatch(contact_email):
             flash("Escribe un correo de contacto válido.", "error")

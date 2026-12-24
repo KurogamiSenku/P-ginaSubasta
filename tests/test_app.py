@@ -4,6 +4,8 @@ from io import BytesIO
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from smtplib import SMTPAuthenticationError
+from unittest.mock import patch
 
 from app import create_app
 from extensions import db
@@ -247,7 +249,9 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertIn("nav-dropdown-toggle", page)
         self.assertIn("Regístrate gratis", page)
         self.assertIn("make-logo", page)
-        self.assertIn("body-style-icon", page)
+        self.assertIn("Busca por carrocería", page)
+        self.assertNotIn("data-language", page)
+        self.assertNotIn("Su localización", page)
         self.assertIn("SUV", page)
         self.assertIn("Limusina", page)
 
@@ -733,6 +737,77 @@ class MarketplaceRoleTests(unittest.TestCase):
         for item in Vehicle.query.all():
             for photo in item.photos:
                 self.assertTrue((static / photo.lstrip("/")).is_file(), photo)
+
+    def configure_gmail(self, **values):
+        db.session.add(AdminSettings(**{
+            "id": 1, "display_name": "José Subastas", "contact_email": "ventas@example.com",
+            "phone": "300 111 2233", "signature": "Gerente de ventas",
+            "smtp_host": "smtp.gmail.com", "smtp_port": 587,
+            "smtp_user": "cuenta@gmail.com", "smtp_password": "abcd efgh ijkl mnop",
+            "smtp_use_tls": False, **values,
+        }))
+        db.session.commit()
+
+    def test_question_sends_signed_mail_to_admin_and_client(self):
+        self.configure_gmail()
+        vehicle = self.create_vehicle()
+        self.login_as(self.create_user("client@example.com"))
+        with patch("mail_service.smtplib.SMTP") as smtp:
+            self.client.post(
+                f"/vehiculos/{vehicle.id}/contactar", data={"message": "<b>¿Tiene llaves?</b>"}
+            )
+        smtp.return_value.starttls.assert_called()
+        smtp.return_value.login.assert_called_with("cuenta@gmail.com", "abcdefghijklmnop")
+        to_admin, to_client = [call.args[0] for call in smtp.return_value.send_message.call_args_list]
+        self.assertEqual(to_admin["To"], "ventas@example.com")
+        self.assertEqual(to_admin["Reply-To"], "client@example.com")
+        self.assertEqual(to_client["To"], "client@example.com")
+        self.assertEqual(to_client["Reply-To"], "ventas@example.com")
+        self.assertIn("cuenta@gmail.com", to_client["From"])
+        self.assertIn("José Subastas", to_client["From"])
+        for kind in ("plain", "html"):
+            body = to_client.get_body((kind,)).get_content()
+            self.assertIn("Gerente de ventas", body)
+            self.assertIn("300 111 2233", body)
+        self.assertNotIn("<b>¿Tiene", to_client.get_body(("html",)).get_content())
+
+    def test_admin_answers_a_request_by_mail(self):
+        self.configure_gmail()
+        self.client.post("/vender", data=self.sale_form())
+        request = ContactRequest.query.one()
+        url = f"/admin/solicitudes/{request.id}/responder"
+        self.login_as(self.create_user("client@example.com"))
+        self.assertEqual(self.client.post(url, data={"answer": "Hola"}).status_code, 403)
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        with patch("mail_service.smtplib.SMTP") as smtp:
+            smtp.return_value.login.side_effect = SMTPAuthenticationError(535, b"no")
+            page = self.client.post(url, data={"answer": "Hola"}, follow_redirects=True)
+            self.assertIn("contraseña de aplicación de 16 letras", page.get_data(as_text=True))
+            self.assertEqual(request.status, "nueva")
+            smtp.return_value.login.side_effect = None
+            self.client.post(url, data={"answer": "Podemos verlo el lunes."})
+        message = smtp.return_value.send_message.call_args.args[0]
+        self.assertEqual(message["To"], "ana@example.com")
+        self.assertIn("Podemos verlo el lunes.", message.get_body(("plain",)).get_content())
+        self.assertEqual(request.status, "contactada")
+
+    def test_public_sale_form_confirmation_is_limited_and_does_not_echo_text(self):
+        self.configure_gmail()
+        with patch("mail_service.smtplib.SMTP") as smtp:
+            for _ in range(5):
+                self.client.post("/vender", data=self.sale_form(name="Visita spam.example"))
+        messages = [call.args[0] for call in smtp.return_value.send_message.call_args_list]
+        confirmations = [item for item in messages if item["To"] == "ana@example.com"]
+        self.assertEqual(len(confirmations), 3)
+        self.assertNotIn("spam.example", confirmations[0].as_string())
+        self.assertEqual(ContactRequest.query.count(), 5)
+
+    def test_mail_preview_and_test_button_are_admin_only(self):
+        self.login_as(self.create_user("client@example.com"))
+        self.assertEqual(self.client.get("/admin/configuracion/vista-previa").status_code, 403)
+        self.assertEqual(self.client.post("/admin/configuracion/probar").status_code, 403)
+        self.login_as(self.create_user("admin@example.com", role="admin"))
+        self.assertEqual(self.client.get("/admin/configuracion/vista-previa").status_code, 200)
 
     def test_state_menu_matches_state_codes(self):
         self.create_vehicle(title="Auto en Miami")

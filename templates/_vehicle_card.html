@@ -2,13 +2,17 @@
   {% if vehicle.image_url %}
   <div class="vehicle-image">
     <img class="vehicle-photo" src="{{ vehicle.image_url }}" alt="Fotografía de {{ vehicle.title }}" loading="lazy">
-    <span class="vehicle-status">Subasta activa</span>
+    {% if vehicle.auction_ends_at|closes_today %}<span class="badge-tag badge-urgent">Cierra en 24 horas</span>
+    {% elif vehicle.title_status == "Limpio" %}<span class="badge-tag badge-clean">Título limpio</span>{% endif %}
+    <span class="card-countdown countdown" data-countdown="{{ vehicle.auction_ends_at|utc_iso }}">Cierra {{ vehicle.auction_ends_at|local_time }}</span>
     {% if vehicle.photos|length > 1 %}<span class="vehicle-photo-count"><span class="glyphicon glyphicon-camera" aria-hidden="true"></span> {{ vehicle.photos|length }}</span>{% endif %}
   </div>
   {% else %}
   <div class="vehicle-image vehicle-image-placeholder">
     <span class="glyphicon glyphicon-camera" aria-hidden="true"></span>
-    <span class="vehicle-status">Subasta activa</span>
+    {% if vehicle.auction_ends_at|closes_today %}<span class="badge-tag badge-urgent">Cierra en 24 horas</span>
+    {% elif vehicle.title_status == "Limpio" %}<span class="badge-tag badge-clean">Título limpio</span>{% endif %}
+    <span class="card-countdown countdown" data-countdown="{{ vehicle.auction_ends_at|utc_iso }}">Cierra {{ vehicle.auction_ends_at|local_time }}</span>
   </div>
   {% endif %}
   <a class="vehicle-card-body vehicle-card-link" href="{{ url_for('auctions.vehicle_detail', vehicle_id=vehicle.id) }}">
@@ -20,7 +24,6 @@
       <div><dt>Kilometraje</dt><dd>{{ "{:,}".format(vehicle.mileage) }} {{ vehicle.mileage_unit or "mi" }}</dd></div>
       <div><dt>Ubicación</dt><dd>{{ vehicle.location }}</dd></div>
     </dl>
-    <p class="countdown" data-countdown="{{ vehicle.auction_ends_at|utc_iso }}">Cierra {{ vehicle.auction_ends_at|local_time }}</p>
     <div class="vehicle-card-pricing">
       <div><span>{{ "Oferta actual" if vehicle.bids else "Precio inicial" }}</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.current_bid) }}</strong></div>
       {% if vehicle.can_buy_now %}<div><span>Cómpralo ahora</span><strong>{{ vehicle.currency or "USD" }} ${{ "{:,.0f}".format(vehicle.buy_now_price) }}</strong></div>{% endif %}
