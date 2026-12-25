@@ -423,6 +423,26 @@ class MarketplaceRoleTests(unittest.TestCase):
         )
         self.assertEqual(Bid.query.count(), 0)
 
+    def test_guest_cannot_post_a_bid(self):
+        vehicle = self.create_vehicle()
+        response = self.client.post(
+            f"/vehiculos/{vehicle.id}/ofertas",
+            data={"amount": "3500"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/iniciar-sesion", response.headers["Location"])
+        self.assertIn(f"/vehiculos/{vehicle.id}", response.headers["Location"])
+        self.assertEqual(Bid.query.count(), 0)
+
+    def test_guest_detail_shows_auth_modal_for_bid_and_purchase(self):
+        vehicle = self.create_vehicle()
+        vehicle.buy_now_price = Decimal("5000")
+        db.session.commit()
+        page = self.client.get(f"/vehiculos/{vehicle.id}").get_data(as_text=True)
+        self.assertIn("data-auth-modal-open", page)
+        self.assertIn("Inicia sesión para ofertar", page)
+        self.assertIn("Contactar al administrador para comprar", page)
+
     def test_client_cannot_bid_below_minimum(self):
         vehicle = self.create_vehicle()
         self.login_as(self.create_user("client@example.com"))
@@ -486,6 +506,32 @@ class MarketplaceRoleTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/cuenta")
+
+    def test_login_notifies_configured_contact_email(self):
+        db.session.add(AdminSettings(
+            id=1,
+            display_name="José Subastas",
+            contact_email="ventas@example.com",
+            smtp_host="smtp.gmail.com",
+            smtp_port=587,
+            smtp_user="cuenta@gmail.com",
+            smtp_password="abcd efgh ijkl mnop",
+            smtp_use_tls=True,
+        ))
+        db.session.commit()
+        self.create_user("client@example.com")
+        with patch("mail_service.smtplib.SMTP") as smtp:
+            response = self.client.post(
+                "/iniciar-sesion",
+                data={
+                    "email": "client@example.com",
+                    "password": "a-long-test-password",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        message = smtp.return_value.send_message.call_args.args[0]
+        self.assertEqual(message["To"], "ventas@example.com")
+        self.assertIn("client@example.com", message.get_body(("plain",)).get_content())
 
     def test_create_admin_cli_persists_admin_role(self):
         result = self.app.test_cli_runner().invoke(
@@ -830,6 +876,28 @@ class MarketplaceRoleTests(unittest.TestCase):
         self.assertEqual(len(confirmations), 3)
         self.assertNotIn("spam.example", confirmations[0].as_string())
         self.assertEqual(ContactRequest.query.count(), 5)
+
+    def test_sale_form_attaches_vehicle_images_to_admin_mail(self):
+        self.configure_gmail()
+        data = self.sale_form()
+        data["image_files"] = [
+            (BytesIO(b"\xff\xd8\xfffront-image"), "front.jpg"),
+            (BytesIO(b"\x89PNG\r\n\x1a\nside-image"), "side.png"),
+        ]
+        with patch("mail_service.smtplib.SMTP") as smtp:
+            response = self.client.post(
+                "/vender",
+                data=data,
+                content_type="multipart/form-data",
+            )
+        self.assertEqual(response.status_code, 302)
+        messages = [call.args[0] for call in smtp.return_value.send_message.call_args_list]
+        admin_message = next(item for item in messages if item["To"] == "ventas@example.com")
+        attachments = list(admin_message.iter_attachments())
+        self.assertEqual(
+            {item.get_filename() for item in attachments},
+            {"front.jpg", "side.png"},
+        )
 
     def test_mail_preview_and_test_button_are_admin_only(self):
         self.login_as(self.create_user("client@example.com"))

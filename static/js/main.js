@@ -1,6 +1,40 @@
 (function () {
     "use strict";
 
+    const authModal = document.querySelector("[data-auth-modal]");
+
+    function setAuthModal(open, nextPath = "") {
+        if (!authModal) return;
+        authModal.classList.toggle("open", open);
+        authModal.setAttribute("aria-hidden", String(!open));
+        document.body.classList.toggle("auth-modal-open", open);
+
+        if (open) {
+            const login = authModal.querySelector("[data-auth-login]");
+            const register = authModal.querySelector("[data-auth-register]");
+            const destination = nextPath || window.location.pathname;
+            if (login) login.href = "/iniciar-sesion?next=" + encodeURIComponent(destination);
+            if (register) register.href = "/registro?next=" + encodeURIComponent(destination);
+            authModal.querySelector(".auth-modal-close").focus();
+        }
+    }
+
+    document.querySelectorAll("[data-auth-modal-open]").forEach(button => {
+        button.addEventListener("click", () => {
+            setAuthModal(true, button.dataset.next);
+        });
+    });
+
+    document.querySelectorAll("[data-auth-modal-close]").forEach(control => {
+        control.addEventListener("click", () => setAuthModal(false));
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && authModal && authModal.classList.contains("open")) {
+            setAuthModal(false);
+        }
+    });
+
     // ==========================================
     // 1. NAVEGACIÓN PRINCIPAL
     // ==========================================

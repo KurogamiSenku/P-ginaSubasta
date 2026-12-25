@@ -84,7 +84,16 @@ def render_mail(heading, paragraphs, details=(), quote=None):
     )
 
 
-def send_mail(to_email, subject, heading, paragraphs, details=(), quote=None, reply_to=None):
+def send_mail(
+    to_email,
+    subject,
+    heading,
+    paragraphs,
+    details=(),
+    quote=None,
+    reply_to=None,
+    attachments=None,
+):
     """Envía un correo con versión HTML, versión de texto y la firma del administrador."""
     connection = _connection()
     if not connection["host"] or not connection["sender"] or not to_email:
@@ -105,6 +114,14 @@ def send_mail(to_email, subject, heading, paragraphs, details=(), quote=None, re
             message["Reply-To"] = answer_to
         message.set_content(text)
         message.add_alternative(html, subtype="html")
+        for filename, content, mime_type in attachments or []:
+            maintype, subtype = (mime_type or "application/octet-stream").split("/", 1)
+            message.add_attachment(
+                content,
+                maintype=maintype,
+                subtype=subtype,
+                filename=filename,
+            )
 
         context = ssl.create_default_context()
         phase = "abrir conexión SMTP/TLS"
@@ -171,7 +188,7 @@ def queue_mail(*args, **kwargs):
         threading.Thread(target=deliver, daemon=True).start()
 
 
-def notify_administrator(subject, heading, details, message, reply_to):
+def notify_administrator(subject, heading, details, message, reply_to, attachments=None):
     """Avisa al administrador. La solicitud ya está guardada, así que un fallo no la pierde."""
     queue_mail(
         get_admin_settings().contact_email,
@@ -181,4 +198,5 @@ def notify_administrator(subject, heading, details, message, reply_to):
         details=details,
         quote=message,
         reply_to=reply_to,
+        attachments=attachments,
     )

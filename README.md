@@ -76,6 +76,8 @@ También puedes usar `.env.example` como referencia para las variables de entorn
 
 - Registro, inicio y cierre de sesión; el registro público nunca puede crear administradores.
 - Solo el administrador crea, edita y publica subastas, y actúa como intermediario entre vendedor y comprador.
+- Los invitados ven el botón de participar, pero al pulsarlo aparece una ventana emergente para iniciar sesión o registrarse.
+- La compra se solicita a través del administrador; solo los usuarios autenticados pueden confirmar la solicitud.
 - Quien quiera vender envía sus datos en `/vender`. La solicitud queda en el panel y, si el correo está configurado, también se notifica por correo.
 - Las subastas programadas abren y cierran según sus fechas, que se escriben en hora de Colombia (`SITE_TIMEZONE`). El estado se actualiza al visitar el sitio.
 - La primera oferta puede igualar el precio inicial; las siguientes deben sumar el incremento mínimo.
@@ -95,6 +97,8 @@ La plataforma no procesa pagos: el administrador coordina el pago y la entrega c
 ## Correo
 
 En **Administración → Datos y correo** se configuran la firma y la conexión. Los clientes reciben confirmaciones con firma, y el administrador puede responder cada solicitud desde el panel.
+
+Las ofertas requieren iniciar sesión. Al iniciar sesión correctamente, la plataforma envía una notificación al correo de contacto configurado. El formulario `/vender` permite adjuntar hasta 10 fotos JPG, PNG, WEBP o GIF de máximo 5 MB cada una; las imágenes llegan adjuntas al correo del administrador.
 
 Para Gmail: activa la verificación en dos pasos, crea una contraseña de aplicación en https://myaccount.google.com/apppasswords, pulsa **Completar datos de Gmail**, pega la contraseña y guarda. Usa **Enviarme un correo de prueba** para confirmar.
 

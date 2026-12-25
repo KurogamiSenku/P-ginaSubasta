@@ -5,7 +5,7 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 
 from extensions import db
 from models import User
-from mail_service import queue_mail
+from mail_service import get_admin_settings, queue_mail
 
 auth = Blueprint("auth", __name__)
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -53,6 +53,14 @@ def register():
                 ],
             )
             flash("Tu cuenta está lista. Puedes explorar vehículos y contactar al administrador.", "success")
+            destination = request.args.get("next", "")
+            parsed_destination = urlsplit(destination)
+            if (
+                destination.startswith("/")
+                and not destination.startswith("//")
+                and not parsed_destination.netloc
+            ):
+                return redirect(destination)
             return redirect(url_for("auctions.dashboard"))
 
     return render_template("auth/register.html")
@@ -72,6 +80,17 @@ def login():
         else:
             session.clear()
             session["user_id"] = user.id
+            recipient = get_admin_settings().contact_email
+            if recipient:
+                queue_mail(
+                    recipient,
+                    f"Inicio de sesión en {current_app.config['SITE_NAME']}",
+                    "Actividad de inicio de sesión",
+                    [
+                        f"{user.name} inició sesión en la plataforma.",
+                        f"Correo del usuario: {user.email}",
+                    ],
+                )
             destination = request.args.get("next", "")
             parsed_destination = urlsplit(destination)
             if (

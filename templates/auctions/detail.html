@@ -87,7 +87,7 @@
           </div>
         </form>
         {% elif auction_open and not current_user %}
-        <a class="btn btn-search" href="{{ url_for('auth.login', next=request.path) }}">Inicia sesión para ofertar</a>
+        <button type="button" class="btn btn-search" data-auth-modal-open data-next="{{ request.path }}">Inicia sesión para ofertar</button>
         {% elif not auction_open %}
         {% if vehicle.status == "programada" %}
         <p class="auction-closed">Esta subasta abre el <time data-local-time datetime="{{ vehicle.auction_starts_at|utc_iso }}">{{ vehicle.auction_starts_at|local_time }}</time>.</p>
@@ -107,7 +107,7 @@
             <button class="btn btn-default btn-block" type="submit">Solicitar compra</button>
           </form>
           {% else %}
-          <a class="btn btn-default btn-block" href="{{ url_for('auth.login', next=request.path) }}">Inicia sesión para comprar</a>
+          <button type="button" class="btn btn-default btn-block" data-auth-modal-open data-next="{{ request.path }}">Contactar al administrador para comprar</button>
           {% endif %}
           <small>El administrador confirma la disponibilidad y coordina el pago contigo.</small>
         </div>
@@ -123,7 +123,7 @@
         {% else %}
         <div class="contact-admin-locked">
           <p>Para hablar con el administrador debes iniciar sesión con tu correo registrado.</p>
-          <a class="btn btn-default" href="{{ url_for('auth.login', next=request.path) }}">Iniciar sesión para contactar</a>
+          <button type="button" class="btn btn-default" data-auth-modal-open data-next="{{ request.path }}">Iniciar sesión para contactar</button>
         </div>
         {% endif %}
       </div>

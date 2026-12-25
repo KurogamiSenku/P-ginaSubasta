@@ -17,7 +17,7 @@
         {% if professional_settings.phone %}<a href="tel:{{ professional_settings.phone }}">Tel. {{ professional_settings.phone }}</a>{% endif %}
       </div>
       {% endif %}
-      <form method="post" class="account-form">
+      <form method="post" class="account-form" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row">
           <div class="form-group col-sm-6"><label for="name">Nombre completo</label><input class="form-control" id="name" name="name" maxlength="120" autocomplete="name" value="{{ values.name or (current_user.name if current_user else '') }}" required></div>
@@ -29,6 +29,7 @@
           <div class="form-group col-sm-6"><label for="year">Año</label><input class="form-control" id="year" name="year" type="number" min="1886" max="{{ current_year + 1 }}" value="{{ values.year }}" required></div>
           <div class="form-group col-sm-6"><label for="mileage">Kilometraje (opcional)</label><input class="form-control" id="mileage" name="mileage" type="number" min="0" max="10000000" value="{{ values.mileage }}"></div>
           <div class="form-group col-xs-12"><label for="message">Detalles del vehículo</label><textarea class="form-control" id="message" name="message" rows="5" maxlength="5000" placeholder="Estado, daños, documentos y precio que esperas" required>{{ values.message }}</textarea></div>
+          <div class="form-group col-xs-12"><label for="image_files">Fotos del vehículo (máximo 10)</label><input class="form-control" id="image_files" name="image_files" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" multiple><small class="help-block">Cada foto puede pesar máximo 5 MB. Se adjuntarán al correo del administrador.</small></div>
         </div>
         <button class="btn btn-search" type="submit">Enviar al administrador</button>
       </form>

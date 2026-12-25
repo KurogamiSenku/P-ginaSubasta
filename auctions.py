@@ -1,4 +1,5 @@
 import re
+import mimetypes
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -8,6 +9,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import selectinload
+from werkzeug.utils import secure_filename
 
 from auth_utils import login_required, role_required
 from extensions import db
@@ -835,12 +837,49 @@ def sell_vehicle():
 
     values = {key: value.strip() for key, value in request.form.items()}
     error = None
+    attachments = []
+    uploaded_images = request.files.getlist("image_files")
+    if len(uploaded_images) > 10:
+        error = "Puedes adjuntar máximo 10 imágenes."
+    for upload in uploaded_images:
+        if error:
+            break
+        if not upload or not upload.filename:
+            continue
+        filename = secure_filename(upload.filename)
+        extension = Path(filename).suffix.lower()
+        allowed = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+        if extension not in allowed:
+            error = "Las imágenes deben ser JPG, PNG, WEBP o GIF."
+            break
+        content = upload.read(current_app.config["MAX_IMAGE_BYTES"] + 1)
+        if len(content) > current_app.config["MAX_IMAGE_BYTES"]:
+            error = "Cada imagen no puede superar 5 MB."
+            break
+        if not content:
+            error = "Una de las imágenes seleccionadas está vacía."
+            break
+        valid_signature = (
+            content.startswith(b"\xff\xd8\xff")
+            if extension in {".jpg", ".jpeg"}
+            else content.startswith(b"\x89PNG\r\n\x1a\n")
+            if extension == ".png"
+            else content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+            if extension == ".webp"
+            else content.startswith((b"GIF87a", b"GIF89a"))
+        )
+        if not valid_signature:
+            error = "Una imagen no es válida o su extensión no corresponde."
+            break
+        mime_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        attachments.append((filename, content, mime_type))
     year = mileage = None
-    try:
-        year = int(values.get("year", ""))
-        mileage = int(values["mileage"]) if values.get("mileage") else None
-    except ValueError:
-        error = "Revisa el año y el kilometraje."
+    if error is None:
+        try:
+            year = int(values.get("year", ""))
+            mileage = int(values["mileage"]) if values.get("mileage") else None
+        except ValueError:
+            error = "Revisa el año y el kilometraje."
 
     limits = {
         "name": ("tu nombre", 120), "make": ("la marca", 80),
@@ -890,6 +929,7 @@ def sell_vehicle():
         ],
         values["message"],
         email,
+        attachments=attachments,
     )
     # El formulario es público: la confirmación no repite lo que escribió el visitante
     # y se limita por dirección, para que nadie lo use para enviar correo no deseado.
